@@ -1,3 +1,5 @@
+import { AudioSources } from "./audio-sources.js";
+import { SpotifyPanel } from "./spotify.js";
 import { ControlsPanel } from "./controls.js";
 
 // Thin BLOOM-style host: copies raw 1024-sample PCM into WASM linear memory,
@@ -12,7 +14,6 @@ const btnPlay = document.getElementById("btn-play");
 const btnBlood = document.getElementById("btn-blood");
 const btnRust = document.getElementById("btn-rust");
 const titleSelect = document.getElementById("title-mode");
-const fileInput = document.getElementById("audio-upload");
 
 const hudEngine = document.querySelector('[data-testid="hud-engine"]');
 const hudWasmSize = document.querySelector('[data-testid="hud-wasm-size"]');
@@ -105,34 +106,29 @@ function fillSyntheticPulse(out, t) {
   }
 }
 
-async function togglePlay() {
-  ensureAudioGraph();
-  if (audioEl.paused) {
-    try {
-      await audioEl.play();
-      isPlaying = true;
-      btnPlay.textContent = '⏸ Pause "Last Tango"';
-    } catch (err) {
-      console.warn("Audio playback blocked:", err);
-    }
-  } else {
-    audioEl.pause();
-    isPlaying = false;
-    btnPlay.textContent = '▶ Play "Last Tango"';
+function setPlaying(playing) {
+  isPlaying = playing;
+  if (audioSources) {
+    audioSources.updatePlaybackButton(btnPlay);
+    if (audioCtx) audioSources.routeOutput({ audioCtx, analyser });
   }
 }
 
-btnPlay.addEventListener("click", togglePlay);
+let audioSources = null;
+audioSources = new AudioSources({
+  audio: audioEl,
+  ensureGraph: () => { ensureAudioGraph(); return { audioCtx, analyser }; },
+  onState: setPlaying,
+});
+new SpotifyPanel(controls, audioSources.body);
+
+audioEl.addEventListener("play", () => setPlaying(true));
+audioEl.addEventListener("pause", () => setPlaying(audioSources.isPlaying()));
+
+btnPlay.addEventListener("click", () => audioSources.togglePlay());
 btnBlood.addEventListener("click", () => loadEngine("blood"));
 btnRust.addEventListener("click", () => loadEngine("rust"));
 titleSelect.addEventListener("change", () => controls.set("title", titleSelect.value));
-fileInput.addEventListener("change", (ev) => {
-  const file = ev.target.files && ev.target.files[0];
-  if (!file) return;
-  audioEl.src = URL.createObjectURL(file);
-  if (isPlaying) audioEl.play();
-});
-
 let lastTs = performance.now();
 let fpsFrames = 0;
 let fpsAccum = 0;
