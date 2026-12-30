@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.0] - 2026-12-30
+### Added
+- Audio-source selector for Last Tango, validated local files, microphone, and tab or system audio.
+- Optional Spotify PKCE connection for now-playing metadata and album-art colors, disabled until configured.
+
 ## [0.3.0] - 2026-12-30
 ### Added
 - Custom color pickers with hex validation, six shape modes, and Classic, Particles and Hybrid scenes.

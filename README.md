@@ -12,6 +12,9 @@ Built for the **Jason Automates** YouTube channel and driven by Jason Fredriksso
   - **Adaptive beat detector** using half-wave spectral flux + 43-frame rolling bass average
   - **Neon airbrush renderer**: perspective cyber-horizon grid, 4 concentric glowing crimson/cyan HUD rings, radial circular spectrum + mirrored horizon bars with floor reflections, white-hot oscilloscope laser ribbon, expanding beat shockwaves, 96 reactive particles, and kinetic neon title cards rendered directly in Blood.
 
+## Audio sources
+Use **Audio source** to switch between **Last Tango**, a local audio file (upload or drag and drop, never sent to a server), the microphone, or shared tab/system audio. All sources feed the same analyser and WASM FFT. Optional **Connect Spotify** shows now-playing metadata and extracts neon colors from album art; it remains disabled until a public Spotify client ID is configured. See [audio sources and Spotify setup](docs/audio-sources.md).
+
 ## Live controls
 Use **Show controls** to adjust audio response, neon palettes, custom hexadecimal colors, glow, motion, spectrum bars, grid and title cards. Choose **Classic**, **Particles**, or **Hybrid**, and select rings, polygon, star, spiral, tunnel/wormhole, or waveform ribbon. The particle system uses a fixed pool of up to 2,000 particles, with adjustable size, trails, speed and attraction. Settings are saved in the URL so presets can be shared. **Reset** and **Randomize** are also available. See [live controls](docs/controls.md).
 
