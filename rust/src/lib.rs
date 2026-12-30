@@ -1,6 +1,7 @@
 pub mod beat;
 pub mod color;
 pub mod fft;
+pub mod params;
 pub mod render;
 
 use core::alloc::Layout;
@@ -75,4 +76,38 @@ pub extern "C" fn render_frame(
     let pixels = unsafe { core::slice::from_raw_parts_mut(pixels_ptr, pixels_len) };
     let state = unsafe { core::slice::from_raw_parts_mut(state_ptr, state_len) };
     render::render_rgba(samples, pixels, state, width, height, time_s, dt_s)
+}
+
+
+#[no_mangle]
+pub extern "C" fn set_param(state_ptr: *mut f32, state_len: usize, id: u32, value: f32) -> f32 {
+    if state_ptr.is_null() {
+        return f32::NAN;
+    }
+    let state = unsafe { core::slice::from_raw_parts_mut(state_ptr, state_len) };
+    params::set(state, id, value)
+}
+
+#[no_mangle]
+pub extern "C" fn get_param(state_ptr: *const f32, state_len: usize, id: u32) -> f32 {
+    if state_ptr.is_null() {
+        return f32::NAN;
+    }
+    let state = unsafe { core::slice::from_raw_parts(state_ptr, state_len) };
+    params::get(state, id)
+}
+
+#[no_mangle]
+pub extern "C" fn set_params(
+    state_ptr: *mut f32,
+    state_len: usize,
+    values_ptr: *const f32,
+    values_len: usize,
+) -> u32 {
+    if state_ptr.is_null() || values_ptr.is_null() {
+        return 0;
+    }
+    let state = unsafe { core::slice::from_raw_parts_mut(state_ptr, state_len) };
+    let values = unsafe { core::slice::from_raw_parts(values_ptr, values_len) };
+    params::apply(state, values)
 }

@@ -1,5 +1,5 @@
 use core::f32::consts::{FRAC_PI_2, TAU};
-use crate::{beat, color, fft};
+use crate::{beat, color, fft, params};
 
 pub const OFF_MAGS: usize = 2048;
 pub const OFF_BANDS: usize = 2560;
@@ -21,7 +21,10 @@ pub const OFF_RINGS: usize = 2744;
 pub const RING_COUNT: usize = 6;
 pub const OFF_PARTICLES: usize = 2768;
 pub const PARTICLE_COUNT: usize = 96;
-pub const STATE_LEN: usize = 3344;
+pub const STATE_LEN: usize = 3392;
+pub const PB: usize = 3344;
+pub const OFF_CLOCK: usize = 3376;
+pub const OFF_CLOCK_MODE: usize = 3377;
 
 fn next_rand(state: &mut [f32]) -> f32 {
     let x = state[OFF_RNG];
@@ -36,6 +39,7 @@ pub fn init(state: &mut [f32]) {
         *v = 0.0;
     }
     if state.len() >= STATE_LEN {
+        params::reset(state);
         state[OFF_RNG] = 1.0;
         for p in 0..PARTICLE_COUNT {
             let base = OFF_PARTICLES + p * 6;
@@ -64,6 +68,14 @@ pub fn step_audio(samples: &[f32], state: &mut [f32], dt_s: f32) -> u32 {
     fft::compute_fft_1024(samples, &mut re, &mut im, &mut mags);
     state[OFF_MAGS..OFF_BANDS].copy_from_slice(&mags);
 
+    let sensitivity = state[PB];
+    if sensitivity != 1.0 {
+        for k in 0..28 {
+            mags[k] *= sensitivity;
+            state[OFF_MAGS + k] = mags[k];
+        }
+    }
+
     fft::map_log_bands(&mags, &mut state[OFF_BANDS..OFF_PREV_BANDS], 0.74);
 
     let mut bands_copy = [0.0f32; 64];
@@ -74,7 +86,7 @@ pub fn step_audio(samples: &[f32], state: &mut [f32], dt_s: f32) -> u32 {
     hist_copy.copy_from_slice(&state[OFF_HISTORY..OFF_HIST_IDX]);
 
     let hist_idx = state[OFF_HIST_IDX] as usize;
-    let (metrics, next_idx, next_cd) = beat::update_beat(
+    let (metrics, next_idx, next_cd) = beat::update_beat_threshold(
         &bands_copy,
         &mut prev_copy,
         &mut hist_copy,
@@ -83,6 +95,7 @@ pub fn step_audio(samples: &[f32], state: &mut [f32], dt_s: f32) -> u32 {
         state[OFF_PULSE],
         state[OFF_COOLDOWN],
         dt,
+        state[PB + 1],
     );
     state[OFF_PREV_BANDS..OFF_HISTORY].copy_from_slice(&prev_copy);
     state[OFF_HISTORY..OFF_HIST_IDX].copy_from_slice(&hist_copy);
@@ -126,23 +139,24 @@ pub fn step_audio(samples: &[f32], state: &mut [f32], dt_s: f32) -> u32 {
         }
     }
 
+    let motion_dt = dt * state[PB + 4];
     for r in 0..RING_COUNT {
         let base = OFF_RINGS + r * 4;
         let life = state[base + 1];
         if life > 0.0 {
-            state[base] += dt * (0.95 + metrics.pulse * 0.45);
-            state[base + 1] = (life - dt * 1.15).max(0.0);
+            state[base] += motion_dt * (0.95 + metrics.pulse * 0.45);
+            state[base + 1] = (life - motion_dt * 1.15).max(0.0);
         }
     }
 
-    let drag = (-dt * 1.25).exp();
+    let drag = (-motion_dt * 1.25).exp();
     for p in 0..PARTICLE_COUNT {
         let pb = OFF_PARTICLES + p * 6;
         let vx = state[pb + 2] * drag;
         let vy = state[pb + 3] * drag;
-        let nx = state[pb] + vx * dt * (1.0 + metrics.pulse * 0.6);
-        let ny = state[pb + 1] + vy * dt * (1.0 + metrics.pulse * 0.6);
-        let nlife = state[pb + 4] - dt * 0.42;
+        let nx = state[pb] + vx * motion_dt * (1.0 + metrics.pulse * 0.6);
+        let ny = state[pb + 1] + vy * motion_dt * (1.0 + metrics.pulse * 0.6);
+        let nlife = state[pb + 4] - motion_dt * 0.42;
         if nlife <= 0.0 || !(-1.35..=1.35).contains(&nx) || !(-1.35..=1.35).contains(&ny) {
             let angle = next_rand(state) * TAU;
             let (sa, ca) = angle.sin_cos();
@@ -213,8 +227,9 @@ fn draw_neon_ring(
     hue_t: f32,
     intensity: f32,
     dot_rad: i32,
+    style: crate::params::Style,
 ) {
-    let col = color::neon_palette(hue_t, intensity);
+    let col = params::palette(style, hue_t, intensity);
     let (r, g, b) = (col.r as f32, col.g as f32, col.b as f32);
     let steps = (radius * 2.4).clamp(180.0, 520.0) as usize;
     for i in 0..steps {
@@ -261,13 +276,14 @@ fn draw_neon_text(
     scale: i32,
     hue_t: f32,
     intensity: f32,
+    style: crate::params::Style,
 ) {
     let bytes = text.as_bytes();
     let char_w = 6 * scale;
     let total_w = (bytes.len() as i32) * char_w - scale;
     let start_x = (w - total_w) / 2;
     let start_y = cy - (7 * scale) / 2;
-    let col = color::neon_palette(hue_t, intensity);
+    let col = params::palette(style, hue_t, intensity);
     let (r, g, b) = (col.r as f32, col.g as f32, col.b as f32);
 
     for (idx, &ch) in bytes.iter().enumerate() {
@@ -305,6 +321,17 @@ pub fn render_rgba(
     }
 
     let beat_flag = step_audio(samples, state, dt_s);
+    let style = params::style(state);
+    let motion = state[PB + 4];
+    if state[OFF_CLOCK_MODE] == 0.0 {
+        state[OFF_CLOCK] = time_s;
+        if motion != 1.0 { state[OFF_CLOCK_MODE] = 1.0; }
+    } else {
+        state[OFF_CLOCK] += dt_s.clamp(0.001, 0.1) * motion;
+    }
+    let time_s = state[OFF_CLOCK];
+    let grid_on = state[PB + 8] > 0.5;
+
     let flash = state[OFF_FLASH];
     let pulse = state[OFF_PULSE];
     let bass = state[OFF_BASS];
@@ -365,17 +392,34 @@ pub fn render_rgba(
             let mut r = base_r + nebula * (1.0 - side * 0.75) * 140.0;
             let mut g = base_g + nebula * side * 120.0;
             let mut b = base_b + nebula * (70.0 + side * 110.0);
+            if style.custom {
+                r = base_r * 0.5 + nebula * ((1.0 - side) * style.ar + side * style.br) * 0.55;
+                g = base_g + nebula * ((1.0 - side) * style.ag + side * style.bg) * 0.55;
+                b = base_b * 0.5 + nebula * ((1.0 - side) * style.ab + side * style.bb) * 0.55;
+            }
+            if style.glow != 1.0 {
+                r *= 0.45 + 0.55 * style.glow;
+                g *= 0.45 + 0.55 * style.glow;
+                b *= 0.45 + 0.55 * style.glow;
+            }
 
-            if y >= horizon_y {
+            if grid_on && y >= horizon_y {
                 let gx_world = (xf - cx) / (wf * 0.12) * (depth_z * 0.14);
                 let gx = gx_world.rem_euclid(1.0);
                 let dist_v = gx.min(1.0 - gx);
                 let v_line = if dist_v < 0.045 { (1.0 - dist_v / 0.045) * 0.85 } else { 0.0 };
                 let grid_k = h_line.max(v_line) * (0.55 + pulse * 0.45 + flash * 0.35);
                 if grid_k > 0.01 {
-                    r += grid_k * (65.0 + flash * 165.0);
-                    g += grid_k * (205.0 - flash * 60.0);
-                    b += grid_k * 255.0;
+                    if style.custom {
+                        let mix = (side * 0.7 + (1.0 - flash) * 0.3).clamp(0.0, 1.0);
+                        r += grid_k * (style.ar + (style.br - style.ar) * mix) * style.glow;
+                        g += grid_k * (style.ag + (style.bg - style.ag) * mix) * style.glow;
+                        b += grid_k * (style.ab + (style.bb - style.ab) * mix) * style.glow;
+                    } else {
+                        r += grid_k * (65.0 + flash * 165.0);
+                        g += grid_k * (205.0 - flash * 60.0);
+                        b += grid_k * 255.0;
+                    }
                 }
             }
 
@@ -398,8 +442,8 @@ pub fn render_rgba(
         }
     }
 
-    let hz_col = color::neon_palette(0.88 - flash * 0.5, 1.1 + flash * 0.6);
-    for hy in (horizon_y - 2).max(0)..=(horizon_y + 2).min(h - 1) {
+    let hz_col = params::palette(style, 0.88 - flash * 0.5, 1.1 + flash * 0.6);
+    for hy in (horizon_y - 2).max(0)..=(if grid_on { (horizon_y + 2).min(h - 1) } else { -1 }) {
         let k = 1.0 - (hy - horizon_y).abs() as f32 * 0.35;
         let roff = (hy * w) as usize;
         for x in 0..(w as usize) {
@@ -409,15 +453,20 @@ pub fn render_rgba(
 
     let bar_area_w = wf * 0.86;
     let bar_left = (wf - bar_area_w) * 0.5;
-    let bar_step = bar_area_w / 64.0;
+    let bar_count = state[PB + 7] as usize;
+    let bar_step = bar_area_w / bar_count as f32;
     let bar_w = (bar_step * 0.68).max(2.0) as i32;
     let max_bar_h = hf * 0.27;
-    for b in 0..64 {
-        let energy = state[OFF_BANDS + b];
+    for b in 0..bar_count {
+        let band_t = b as f32 / (bar_count - 1) as f32;
+        let band_pos = band_t * 63.0;
+        let band_i = band_pos.floor() as usize;
+        let band_j = (band_i + 1).min(63);
+        let energy = if bar_count == 64 { state[OFF_BANDS + b] } else { state[OFF_BANDS + band_i] + (state[OFF_BANDS + band_j] - state[OFF_BANDS + band_i]) * (band_pos - band_i as f32) };
         let bh = (energy * max_bar_h * (0.85 + pulse * 0.28)) as i32;
         let bx0 = (bar_left + (b as f32) * bar_step) as i32;
         let bx1 = (bx0 + bar_w).min(w - 1);
-        let col = color::neon_palette((b as f32) / 63.0, 0.95 + energy * 0.65);
+        let col = params::palette(style, band_t, 0.95 + energy * 0.65);
         let (cr, cg, cb) = (col.r as f32, col.g as f32, col.b as f32);
 
         let top_y = (horizon_y - bh).max(0);
@@ -442,10 +491,19 @@ pub fn render_rgba(
     }
 
     let base_r = min_dim * (0.145 + pulse * 0.045);
-    draw_neon_ring(pixels, w, h, cx, cy, base_r * 0.68, time_s * 1.4, 12, 0.72, 0.02, 1.35 + flash * 0.5, 3);
-    draw_neon_ring(pixels, w, h, cx, cy, base_r * 1.00, -time_s * 0.85, 24, 0.65, 0.96, 1.40 + mids * 0.4, 4);
-    draw_neon_ring(pixels, w, h, cx, cy, base_r * 1.34, time_s * 0.55, 8, 0.55, 0.45, 1.15 + highs * 0.5, 3);
-    draw_neon_ring(pixels, w, h, cx, cy, base_r * 1.66, -time_s * 0.35, 32, 0.40, 0.90, 0.95 + bass * 0.6, 2);
+    let ring_count = state[PB + 6] as usize;
+    if ring_count == 4 {
+        draw_neon_ring(pixels, w, h, cx, cy, base_r * 0.68, time_s * 1.4, 12, 0.72, 0.02, 1.35 + flash * 0.5, 3, style);
+        draw_neon_ring(pixels, w, h, cx, cy, base_r * 1.00, -time_s * 0.85, 24, 0.65, 0.96, 1.40 + mids * 0.4, 4, style);
+        draw_neon_ring(pixels, w, h, cx, cy, base_r * 1.34, time_s * 0.55, 8, 0.55, 0.45, 1.15 + highs * 0.5, 3, style);
+        draw_neon_ring(pixels, w, h, cx, cy, base_r * 1.66, -time_s * 0.35, 32, 0.40, 0.90, 0.95 + bass * 0.6, 2, style);
+    } else {
+        for ring in 0..ring_count {
+            let f = ring as f32 / ring_count as f32;
+            let direction: f32 = if ring % 2 == 0 { 1.0 } else { -1.0 };
+            draw_neon_ring(pixels, w, h, cx, cy, base_r * (0.68 + f * 1.55), time_s * direction * (0.4 + f * 0.8), 12 + ring * 4, 0.76, f, 1.3 + flash * 0.4, 3, style);
+        }
+    }
 
     for b in 0..64 {
         let energy = state[OFF_BANDS + b];
@@ -453,7 +511,7 @@ pub fn render_rgba(
         let (sa, ca) = ang.sin_cos();
         let r0 = base_r * 1.06;
         let spike_len = min_dim * (0.03 + energy * 0.16 * (1.0 + pulse * 0.35));
-        let col = color::neon_palette((b as f32) / 63.0, 1.1 + energy * 0.65);
+        let col = params::palette(style, (b as f32) / 63.0, 1.1 + energy * 0.65);
         for s in 0..18 {
             let frac = (s as f32) / 17.0;
             let rr = r0 + spike_len * frac;
@@ -482,7 +540,7 @@ pub fn render_rgba(
             let sample = samples[si].clamp(-1.0, 1.0);
             let px = (wf * (0.08 + u * 0.84)) as i32;
             let py = (cy + sample * wave_amp) as i32;
-            let col = color::neon_palette(1.0 - u * 0.85, 1.25 + flash * 0.45);
+            let col = params::palette(style, 1.0 - u * 0.85, 1.25 + flash * 0.45);
             draw_glow_dot(pixels, w, h, px, py, 3, col.r as f32 * 0.75, col.g as f32 * 0.75, col.b as f32 * 0.75);
             draw_glow_dot(pixels, w, h, px, py, 1, 255.0, 255.0, 255.0);
         }
@@ -493,17 +551,17 @@ pub fn render_rgba(
         let life = state[base + 1];
         if life > 0.01 {
             let rad = state[base] * min_dim * 0.95;
-            draw_neon_ring(pixels, w, h, cx, cy, rad, 0.0, 1, 1.0, state[base + 2], state[base + 3] * life * 1.45, 4);
+            draw_neon_ring(pixels, w, h, cx, cy, rad, 0.0, 1, 1.0, state[base + 2], state[base + 3] * life * 1.45, 4, style);
         }
     }
 
-    for p in 0..PARTICLE_COUNT {
+    for p in 0..(state[PB + 5] as usize) {
         let pb = OFF_PARTICLES + p * 6;
         let life = state[pb + 4];
         if life > 0.02 {
             let px = (cx + state[pb] * min_dim * 0.72) as i32;
             let py = (cy + state[pb + 1] * min_dim * 0.72) as i32;
-            let col = color::neon_palette(state[pb + 5], 1.15 + flash * 0.5);
+            let col = params::palette(style, state[pb + 5], 1.15 + flash * 0.5);
             let k = life * (0.75 + pulse * 0.4);
             draw_glow_dot(pixels, w, h, px, py, 5, col.r as f32 * k, col.g as f32 * k, col.b as f32 * k);
             draw_glow_dot(pixels, w, h, px, py, 2, 255.0 * k, 255.0 * k, 255.0 * k);
@@ -513,12 +571,12 @@ pub fn render_rgba(
     let title_mode = state[OFF_TITLE_MODE] as i32;
     if title_mode == 1 {
         let sc = (min_dim / 140.0).max(2.0) as i32;
-        draw_neon_text(pixels, w, h, "JASON AUTOMATES", (hf * 0.14) as i32, sc, 0.95, 1.4 + flash * 0.4);
-        draw_neon_text(pixels, w, h, "BUILT IN RUST", (hf * 0.88) as i32, sc, 0.04, 1.4 + flash * 0.4);
+        draw_neon_text(pixels, w, h, "JASON AUTOMATES", (hf * 0.14) as i32, sc, 0.95, 1.4 + flash * 0.4, style);
+        draw_neon_text(pixels, w, h, "BUILT IN RUST", (hf * 0.88) as i32, sc, 0.04, 1.4 + flash * 0.4, style);
     } else if title_mode == 2 {
         let sc = (min_dim / 140.0).max(2.0) as i32;
-        draw_neon_text(pixels, w, h, "LAST TANGO", (hf * 0.14) as i32, sc, 0.04, 1.4 + flash * 0.4);
-        draw_neon_text(pixels, w, h, "RUST WASM", (hf * 0.88) as i32, sc, 0.95, 1.4 + flash * 0.4);
+        draw_neon_text(pixels, w, h, "LAST TANGO", (hf * 0.14) as i32, sc, 0.04, 1.4 + flash * 0.4, style);
+        draw_neon_text(pixels, w, h, "RUST WASM", (hf * 0.88) as i32, sc, 0.95, 1.4 + flash * 0.4, style);
     }
 
     beat_flag
