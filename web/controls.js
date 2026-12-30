@@ -57,7 +57,7 @@ export class ControlsPanel {
       const fieldset = el("fieldset", { class: "control-section", "data-testid": "controls-group-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-") });
       fieldset.append(el("legend", {}, name));
       this.body.append(fieldset);
-      this.groups.set(name, fieldset); if (name === "Scenes this.groups.set(name, fieldset); shapes") this.body.prepend(fieldset);
+      this.groups.set(name, fieldset); if (name === "Scenes & shapes") this.body.prepend(fieldset);
     }
     return this.groups.get(name);
   }
