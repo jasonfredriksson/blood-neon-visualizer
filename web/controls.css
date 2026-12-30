@@ -43,3 +43,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
 @media (max-width: 780px) { .controls-panel { top: 8px; bottom: 8px; right: 8px; width: calc(100vw - 16px); } }
 @media (prefers-reduced-motion: reduce) { .controls-panel { animation: none; } }
+
+.param-pair input[type="color"] { flex: 1; min-width: 0; height: 36px; padding: 3px; border: 1px solid #00f5ff; border-radius: 5px; background: #08051c; cursor: pointer; }
+.param-pair .param-hex { width: 94px; }

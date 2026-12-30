@@ -57,7 +57,7 @@ export class ControlsPanel {
       const fieldset = el("fieldset", { class: "control-section", "data-testid": "controls-group-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-") });
       fieldset.append(el("legend", {}, name));
       this.body.append(fieldset);
-      this.groups.set(name, fieldset);
+      this.groups.set(name, fieldset); if (name === "Scenes this.groups.set(name, fieldset); shapes") this.body.prepend(fieldset);
     }
     return this.groups.get(name);
   }
@@ -85,7 +85,7 @@ export class ControlsPanel {
       const suffix = p.color ? "-hex" : "-value";
       main = p.color
         ? el("input", { ...common, type: "color" })
-        : el("input", { ...common, type: "range", min: String(p.min), max: String(p.max), step: String(p.step) });
+        : el("input", { ...common, type: "range", min: String(p.min), max: String(p.max), step: String(p.key === "pcount" ? 10 : p.step) });
       exact = el("input", {
         id: id + suffix, type: "text", class: p.color ? "param-hex" : "param-value",
         placeholder: "e.g. " + display(p, p.def), autocomplete: "off", spellcheck: "false",
@@ -218,6 +218,10 @@ export class ControlsPanel {
       }
     }
     next.motion = Math.max(0.5, next.motion);
+    if ("pattract" in next) {
+      next.pattract = Math.max(0.5, next.pattract);
+      next.psize = Math.min(2, next.psize);
+    }
     next.glow = Math.min(1.5, Math.max(0.7, next.glow));
     if ("scene" in next && next.scene !== 0) next.pcount = Math.max(600, next.pcount);
     if (next.palette === this.values.palette) {
