@@ -1,6 +1,7 @@
 import { AudioSources } from "./audio-sources.js";
 import { SpotifyPanel } from "./spotify.js";
 import { ControlsPanel } from "./controls.js";
+import { AdaptiveQuality } from "./quality.js";
 
 // Thin BLOOM-style host: copies raw 1024-sample PCM into WASM linear memory,
 // calls render_frame (all FFT, beat detection, particles, rings, and neon rendering happen in Blood/Rust WASM),
@@ -46,6 +47,7 @@ const controls = new ControlsPanel(() => {
   if (engine) controls.applyTo(engine.exports, engine.statePtr, engine.stateLen);
 });
 titleSelect.value = String(controls.values.title);
+const quality = new AdaptiveQuality(controls);
 
 const ENGINES = {
   blood: { label: "Blood 0.0.28", url: "./blood_visualizer.wasm" },
@@ -136,6 +138,7 @@ let msAccum = 0;
 
 function tick(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+  const elapsed = now - lastTs;
   lastTs = now;
   const timeSec = isPlaying ? audioEl.currentTime : now / 1000;
 
@@ -169,6 +172,7 @@ function tick(now) {
     imageData.data.set(wasmPixels);
     ctx.putImageData(imageData, 0, 0);
 
+    quality.frame(elapsed);
     fpsFrames += 1;
     fpsAccum += dt;
     msAccum += renderMs;
@@ -190,6 +194,8 @@ window.__visualizerGetParam = (id) => {
   if (!engine) return null;
   return engine.exports.get_param(engine.statePtr, engine.stateLen, id);
 };
+
+window.__visualizerGetEffectiveParticles = () => engine ? engine.exports.get_param(engine.statePtr, engine.stateLen, 16) : null;
 
 await loadEngine(activeEngineName);
 requestAnimationFrame(tick);
