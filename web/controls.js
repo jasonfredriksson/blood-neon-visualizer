@@ -1,3 +1,4 @@
+import { countToSlider, sliderToCount, SLIDER_STEPS } from "./quality.js";
 import { PARAMS, PALETTES, toHex, defaults, display, parseValue, readPreset } from "./params.js";
 
 function el(tag, attrs = {}, text = "") {
@@ -57,7 +58,7 @@ export class ControlsPanel {
       const fieldset = el("fieldset", { class: "control-section", "data-testid": "controls-group-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-") });
       fieldset.append(el("legend", {}, name));
       this.body.append(fieldset);
-      this.groups.set(name, fieldset); if (name === "Scenes this.groups.set(name, fieldset); shapes") this.body.prepend(fieldset);
+      this.groups.set(name, fieldset); if (name === "Scenes & shapes") this.body.prepend(fieldset);
     }
     return this.groups.get(name);
   }
@@ -85,7 +86,7 @@ export class ControlsPanel {
       const suffix = p.color ? "-hex" : "-value";
       main = p.color
         ? el("input", { ...common, type: "color" })
-        : el("input", { ...common, type: "range", min: String(p.min), max: String(p.max), step: String(p.key === "pcount" ? 10 : p.step) });
+        : el("input", { ...common, type: "range", min: String(p.log ? 0 : p.min), max: String(p.log ? SLIDER_STEPS : p.max), step: String(p.step) });
       exact = el("input", {
         id: id + suffix, type: "text", class: p.color ? "param-hex" : "param-value",
         placeholder: "e.g. " + display(p, p.def), autocomplete: "off", spellcheck: "false",
@@ -99,7 +100,7 @@ export class ControlsPanel {
       const pair = el("div", { class: "param-pair" });
       pair.append(main, exact);
       row.append(label, pair);
-      main.addEventListener("input", () => this.input(p, main.value, true));
+      main.addEventListener("input", () => this.input(p, p.log ? sliderToCount(main.value, p.max) : main.value, true));
       exact.addEventListener("blur", () => this.input(p, exact.value, true));
       exact.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
@@ -176,7 +177,7 @@ export class ControlsPanel {
         if (p.color && this.values.palette < 5) {
           v = parseInt(PALETTES[this.values.palette][["c1", "c2", "c3"].indexOf(p.key)].slice(1), 16);
         }
-        f.main.value = display(p, v);
+        f.main.value = p.log ? String(countToSlider(v, p.max)) : display(p, v);
         if (!p.color) f.main.setAttribute("aria-valuetext", display(p, v));
         if (skipKey !== p.key && f.exact.getAttribute("aria-invalid") !== "true") f.exact.value = display(p, v);
       }
@@ -186,6 +187,7 @@ export class ControlsPanel {
   writeUrl() {
     const url = new URL(location.href);
     for (const p of PARAMS) url.searchParams.set(p.key, display(p, this.values[p.key]));
+    if (this.persistExtra) this.persistExtra(url);
     history.replaceState(null, "", url);
   }
 
@@ -260,6 +262,7 @@ export class ControlsPanel {
       if (e.set_params(statePtr, stateLen, ptr, PARAMS.length) !== 1) {
         throw new Error("The WASM engine rejected the parameter buffer");
       }
+      if (this.afterApply) this.afterApply(e, statePtr, stateLen);
     } finally {
       e.blood_free(ptr, bytes);
     }

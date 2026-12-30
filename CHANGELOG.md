@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0] - 2026-12-30
+### Added
+- 20,000-particle pools in Blood and Rust, with fast additive point rendering above 2,000 particles.
+- Logarithmic particle count slider and Subtle, Dense and Galaxy density buttons.
+- Adaptive particle quality with a toggle and a particle-count HUD.
+
+### Fixed
+- Restored the Scenes & shapes control group to the top of the controls panel.
+
 ## [0.4.0] - 2026-12-30
 ### Added
 - Audio-source selector for Last Tango, validated local files, microphone, and tab or system audio.

@@ -51,4 +51,21 @@ Average frame time at 960×540, measured in Node on the same host using "Last Ta
 | Hybrid, star, 1,200 particles | 11.96 ms | 14.08 ms |
 | Particles, tunnel, 2,000 particles | 6.88 ms | 7.48 ms |
 
-The Rust scene module was translated from the Blood implementation to keep behavior aligned. Blood has 12 unit tests and Rust has 13.
+The Rust scene module was translated from the Blood implementation to keep behavior aligned. At the time of 0.3.0, Blood had 12 unit tests and Rust had 13.
+
+## High-density particles (0.5.0)
+
+Both engines now store 20,000 particles (480,000 bytes of particle data). No memory is allocated during a frame. Before optimization, 20,000 star particles took 22.40 ms in Blood and 20.42 ms in Rust at 960×540.
+
+Average frame time after switching dense clouds to additive points, measured in Node at 960×540 using a star shape (25 measured frames after 5 warm-up frames):
+
+| Scene | Particles | Blood | Rust |
+|---|---:|---:|---:|
+| Particles | 1,200 | 6.96 ms | 6.93 ms |
+| Particles | 2,000 | 8.04 ms | 7.68 ms |
+| Particles | 5,000 | 9.01 ms | 6.85 ms |
+| Particles | 10,000 | 9.00 ms | 7.71 ms |
+| Particles | 20,000 | 10.10 ms | 9.52 ms |
+| Hybrid | 20,000 | 14.85 ms | 15.45 ms |
+
+Blood has 13 unit tests and Rust has 14.

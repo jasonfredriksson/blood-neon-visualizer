@@ -54,7 +54,7 @@ pub fn param_max(id: usize) -> f32 {
     if id == 13 { return 16777215.0 }
     if id == 14 { return 16777215.0 }
     if id == 15 { return 16777215.0 }
-    if id == 16 { return 2000.0 }
+    if id == 16 { return 20000.0 }
     if id == 17 { return 3.0 }
     if id == 18 { return 1.0 }
     if id == 19 { return 3.0 }

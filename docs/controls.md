@@ -30,7 +30,7 @@ The UI, URL parser and both WASM engines validate values. Numeric values outside
 | 13 | `c1` | Primary color | Six-digit hex | #ff003c |
 | 14 | `c2` | Secondary color | Six-digit hex | #00f5ff |
 | 15 | `c3` | Accent glow | Six-digit hex | #ff14b4 |
-| 16 | `pcount` | Particle system count | 0–2000 | 1200 |
+| 16 | `pcount` | Particle system count | 0–20000 | 1200 |
 | 17 | `psize` | Particle size | 0.5–3 | 1 |
 | 18 | `ptrail` | Trail length | 0–1 | 0.6 |
 | 19 | `pspeed` | Particle speed | 0.1–3 | 1 |
@@ -44,6 +44,20 @@ The UI, URL parser and both WASM engines validate values. Numeric values outside
 - Shapes: rings, polygon (3–12 sides), star, spiral, tunnel/wormhole, and waveform ribbon.
 - Color pickers accept six-digit hexadecimal colors and switch the palette to **Custom colors**.
 
-Both engines store a fixed pool of 2,000 particles in the WASM state. Particles spring toward the selected shape, burst on beats, swirl through a bass-driven curl-noise field, and scatter when a sudden increase in bass marks a drop. Trails follow each particle's velocity. The particle sliders apply to Particles and Hybrid; the classic particle count applies to the original sparks.
+Both engines store a fixed pool of 20,000 particles in the WASM state. Particles spring toward the selected shape, burst on beats, swirl through a bass-driven curl-noise field, and scatter when a sudden increase in bass marks a drop. Trails follow each particle's velocity. The particle sliders apply to Particles and Hybrid; the classic particle count applies to the original sparks.
 
 Example: https://jasonautomates.com/apps/blood-visualizer/?scene=1&shape=2&palette=1&pcount=1600&ptrail=0.8
+
+## Particle density and adaptive quality
+
+The particle count slider uses a logarithmic scale from 0 to 20,000, with larger steps at higher counts. Type an exact count into the adjacent field. The URL still stores the actual number in `pcount`, so older shared links such as `?scene=1&pcount=1600` retain their values.
+
+Above 2,000 particles, both engines draw fine additive points with small highlights and short trails. Counts of 2,000 or fewer keep the larger glowing particles.
+
+**Particle density** offers **Subtle** (1,200), **Dense** (8,000) and **Galaxy** (20,000). These buttons switch the Classic scene to Particles. Galaxy also selects the spiral shape in the Particles scene.
+
+**Adaptive particle quality** is enabled by default. After two consecutive one-second windows below 50 FPS, it reduces the rendered particle count by 25%, down to a floor of 15% of the requested count or 1,000 particles, whichever is higher (never above the requested count). After four consecutive windows at 55 FPS or more, it restores 10% of the requested count. Changing the count, scene or engine restores the full requested count.
+
+The **PARTICLES** HUD shows the rendered count and adds `auto` when adaptive quality has reduced it. Turning the toggle off restores the full count and saves `adaptive=0` in the URL. Adaptive changes never alter the requested count or the saved `pcount`.
+
+Galaxy example: https://jasonautomates.com/apps/blood-visualizer/?scene=1&shape=3&palette=0&pcount=20000

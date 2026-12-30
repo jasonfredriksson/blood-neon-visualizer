@@ -2,7 +2,7 @@ namespace blood_visualizer.scenes
 
 pub const PB: u64 = 3344
 pub const POOL: u64 = 3392
-pub const MAX_PARTICLES: u64 = 2000
+pub const MAX_PARTICLES: u64 = 20000
 pub const STRIDE: u64 = 6
 pub const S_INIT: u64 = 3380
 pub const S_SLOW: u64 = 3381
@@ -247,7 +247,7 @@ fn target(state: [f32], i: u64, t: f32, aspect: f32) -> (f32, f32) {
     return (x * (radius + jitter) * wide, y * (radius + jitter))
 }
 
-/// Advance the fixed 2000-particle pool. No memory is allocated during a frame.
+/// Advance the fixed 20000-particle pool. No memory is allocated during a frame.
 pub fn update_particles(mut state: [f32], dt_s: f32, beat: u32, aspect: f32) {
     let dt = std.f32.clamp(dt_s, 0.001, 0.1)
     let count = state[PB + 16].to_u64()
@@ -306,9 +306,18 @@ pub fn update_particles(mut state: [f32], dt_s: f32, beat: u32, aspect: f32) {
         let free = state[p + 5] * free_decay
         let phase = unit(i, 0.569840291)
         let (tx, ty) = target(state, i, t, aspect)
-        let length = std.f32.sqrt(x * x + y * y)
-        let nx = if length > 0.001 { x / length } else { std.f32.cos(phase * std.f32.TAU) }
-        let ny = if length > 0.001 { y / length } else { std.f32.sin(phase * std.f32.TAU) }
+        let nx: f32 = 0.0
+        let ny: f32 = 0.0
+        if beat == 1 || attraction <= 0.0 {
+            let length = std.f32.sqrt(x * x + y * y)
+            if length > 0.001 {
+                nx = x / length
+                ny = y / length
+            } else {
+                nx = std.f32.cos(phase * std.f32.TAU)
+                ny = std.f32.sin(phase * std.f32.TAU)
+            }
+        }
 
         if drop {
             let force = 0.65 + phase * 1.05 + bass * 0.35
@@ -380,6 +389,8 @@ pub fn particles(mut pixels: [u8], w: i32, h: i32, mut state: [f32], dt_s: f32, 
     let rad = std.f32.clamp(3.0 * size * res, 1.0, 9.0).to_i32()
     let trail_rad = if rad > 3 { rad / 2 } else { 1 }
     let glow = std.f32.clamp(style.glow, 0.2, 2.0)
+    let dense = count > 2000
+    let density_k = if dense { std.f32.clamp(1.15 - (count.to_f32() - 2000.0) / 18000.0 * 0.25, 0.9, 1.15) } else { 1.0 }
     let colors: [f32; 9] = [style.ar, style.ag, style.ab, style.br, style.bg, style.bb, style.cr, style.cg, style.cb]
 
     for i in 0..count {
@@ -394,6 +405,45 @@ pub fn particles(mut pixels: [u8], w: i32, h: i32, mut state: [f32], dt_s: f32, 
         let g = colors[c + 1]
         let b = colors[c + 2]
         let k = (0.82 + heat * 0.38) * glow
+        if dense {
+            // Dense clouds use additive points; every fourth particle adds a small glow.
+            let dk = density_k * k
+            let px = x.to_i32()
+            let py = y.to_i32()
+            if trail > 0.01 && (i % 2) == 0 {
+                let back = trail * 0.12
+                let tx = (x - vx * md * back).to_i32()
+                let ty = (y - vy * md * back).to_i32()
+                if tx >= 0 && ty >= 0 && tx < w && ty < h {
+                    let fade = 0.45 * glow
+                    blood_visualizer.color.add_pixel(mut pixels, ((ty * w) + tx).to_u64() * 4, r * fade, g * fade, b * fade)
+                }
+                let tx2 = (x - vx * md * back * 2.0).to_i32()
+                let ty2 = (y - vy * md * back * 2.0).to_i32()
+                if tx2 >= 0 && ty2 >= 0 && tx2 < w && ty2 < h {
+                    let fade = 0.22 * glow
+                    blood_visualizer.color.add_pixel(mut pixels, ((ty2 * w) + tx2).to_u64() * 4, r * fade, g * fade, b * fade)
+                }
+            }
+            if px >= 0 && py >= 0 && px < w && py < h {
+                let off = ((py * w) + px).to_u64() * 4
+                let hot = heat * 75.0
+                blood_visualizer.color.add_pixel(mut pixels, off, (r + hot) * dk, (g + hot) * dk, (b + hot) * dk)
+                if (i % 4) == 0 || size > 1.5 {
+                    if px > 0 && py > 0 && px + 1 < w && py + 1 < h {
+                        let gr = r * 0.28 * density_k * glow
+                        let gg = g * 0.28 * density_k * glow
+                        let gb = b * 0.28 * density_k * glow
+                        let row = w.to_u64() * 4
+                        blood_visualizer.color.add_pixel(mut pixels, off - 4, gr, gg, gb)
+                        blood_visualizer.color.add_pixel(mut pixels, off + 4, gr, gg, gb)
+                        blood_visualizer.color.add_pixel(mut pixels, off - row, gr, gg, gb)
+                        blood_visualizer.color.add_pixel(mut pixels, off + row, gr, gg, gb)
+                    }
+                }
+            }
+            continue
+        }
         if trail > 0.01 {
             for j in 1..4u64 {
                 let back = j.to_f32() * trail * 0.075
@@ -443,28 +493,46 @@ test "shapes and polygon sides change geometry" {
 }
 
 test "particle pool bursts on beats and scatters on drops" {
-    let state = Vec<f32>.with_capacity(15392)
-    for _ in 0..15392u64 { state.push(0.0) }
-    blood_visualizer.render.init(mut state[0..15392])
-    let _ = blood_visualizer.params.set(mut state[0..15392], 10, 1.0)
-    update_particles(mut state[0..15392], 0.016, 0, 1.777)
+    let state = Vec<f32>.with_capacity(123392)
+    for _ in 0..123392u64 { state.push(0.0) }
+    blood_visualizer.render.init(mut state[0..123392])
+    let _ = blood_visualizer.params.set(mut state[0..123392], 10, 1.0)
+    update_particles(mut state[0..123392], 0.016, 0, 1.777)
     assert state[S_INIT] == 1.0
     state[2737] = 0.9
     state[2735] = 1.0
-    update_particles(mut state[0..15392], 0.016, 1, 1.777)
+    update_particles(mut state[0..123392], 0.016, 1, 1.777)
     assert state[S_DROPS] == 1.0
     assert state[POOL + 5] > 0.8
     let vx = state[POOL + 2]
     let vy = state[POOL + 3]
     assert vx * vx + vy * vy > 0.1
-    update_particles(mut state[0..15392], 0.016, 1, 1.777)
+    update_particles(mut state[0..123392], 0.016, 1, 1.777)
     assert state[S_DROPS] == 1.0
     assert state[POOL + 6 + 4] > 0.9
-    let _ = blood_visualizer.params.set(mut state[0..15392], 20, -1.0)
+    let _ = blood_visualizer.params.set(mut state[0..123392], 20, -1.0)
     for _ in 0..20u64 {
-        update_particles(mut state[0..15392], 0.033, 0, 1.777)
+        update_particles(mut state[0..123392], 0.033, 0, 1.777)
     }
-    for i in 0..15392u64 {
+    for i in 0..123392u64 {
         assert state[i] == state[i]
     }
+}
+
+test "maximum particle pool clamps and simulates twenty thousand particles" {
+    let state = Vec<f32>.with_capacity(123392)
+    for _ in 0..123392u64 { state.push(0.0) }
+    blood_visualizer.render.init(mut state[0..123392])
+    assert blood_visualizer.params.set(mut state[0..123392], 16, 99999.0) == 20000.0
+    assert blood_visualizer.params.set(mut state[0..123392], 16, 1600.0) == 1600.0
+    let _ = blood_visualizer.params.set(mut state[0..123392], 16, 20000.0)
+    let _ = blood_visualizer.params.set(mut state[0..123392], 10, 1.0)
+    update_particles(mut state[0..123392], 0.016, 0, 1.777)
+    state[2737] = 0.9
+    update_particles(mut state[0..123392], 0.016, 1, 1.777)
+    let last = POOL + (MAX_PARTICLES - 1) * STRIDE
+    assert state[last + 5] > 0.8
+    assert state[last] == state[last]
+    assert state[last + 1] == state[last + 1]
+    assert last + STRIDE == 123392
 }

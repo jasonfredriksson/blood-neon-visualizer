@@ -46,3 +46,11 @@ button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
 
 .param-pair input[type="color"] { flex: 1; min-width: 0; height: 36px; padding: 3px; border: 1px solid #00f5ff; border-radius: 5px; background: #08051c; cursor: pointer; }
 .param-pair .param-hex { width: 94px; }
+
+.density-label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 5px; color: #f4f7ff; }
+.density-actions { display: flex; gap: 8px; }
+.density-actions .btn { flex: 1; }
+[data-testid="hud-particles"][data-reduced="true"] { color: #ffe600; }
+#param-pcount-value { width: 76px; }
+[data-testid="controls-row-adaptive"] > label { grid-row: 1; grid-column: 1; }
+[data-testid="controls-row-adaptive"] > input { grid-row: 1; grid-column: 2; }

@@ -1,5 +1,6 @@
 import { VisualizerPage } from "./VisualizerPage.mjs";
 import { PARAMS } from "../../web/params.js";
+import { countToSlider, sliderToCount, SLIDER_STEPS } from "../../web/quality.js";
 
 export class ControlsPage extends VisualizerPage {
   constructor(page, testInfo) {
@@ -29,7 +30,18 @@ export class ControlsPage extends VisualizerPage {
   }
 
   async setSlider(key, value) {
-    await this.controlFields[key].action.fill(String(value));
+    const p = PARAMS.find(x => x.key === key);
+    let position = Number(value);
+    if (p && p.log) {
+      // Choose the closest representable logarithmic slider position.
+      const center = countToSlider(position, p.max);
+      let best = center;
+      for (let t = Math.max(0, center - 12); t <= Math.min(SLIDER_STEPS, center + 12); t++) {
+        if (Math.abs(sliderToCount(t, p.max) - Number(value)) < Math.abs(sliderToCount(best, p.max) - Number(value))) best = t;
+      }
+      position = best;
+    }
+    await this.controlFields[key].action.fill(String(position));
   }
 
   async pressSlider(key, keyboardKey) {

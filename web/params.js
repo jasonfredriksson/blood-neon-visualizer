@@ -16,7 +16,7 @@ export const PARAMS = [
   { key: "c1", label: "Primary color", min: 0, max: 16777215, def: 0xff003c, step: 1, color: true, group: "Color", hint: "Six-digit hex color, for example #ff003c. Editing switches to custom colors." },
   { key: "c2", label: "Secondary color", min: 0, max: 16777215, def: 0x00f5ff, step: 1, color: true, group: "Color", hint: "Six-digit hex color, for example #00f5ff. Editing switches to custom colors." },
   { key: "c3", label: "Accent glow", min: 0, max: 16777215, def: 0xff14b4, step: 1, color: true, group: "Color", hint: "Six-digit hex color, for example #ff14b4. Editing switches to custom colors." },
-  { key: "pcount", label: "Particle system count", min: 0, max: 2000, def: 1200, step: 1, group: "Particle system", hint: "Active particles in Particles and Hybrid scenes, from a fixed pool of 2000." },
+  { key: "pcount", label: "Particle system count", min: 0, max: 20000, def: 1200, step: 1, log: true, group: "Particle system", hint: "Active particles in Particles and Hybrid scenes, from a fixed pool of 20000. Above 2000, particles are drawn as fine points." },
   { key: "psize", label: "Particle size", min: 0.5, max: 3, def: 1, step: 0.1, group: "Particle system", hint: "Size of each glowing particle." },
   { key: "ptrail", label: "Trail length", min: 0, max: 1, def: 0.6, step: 0.05, group: "Particle system", hint: "Length of motion trails. Set to 0 to hide trails." },
   { key: "pspeed", label: "Particle speed", min: 0.1, max: 3, def: 1, step: 0.05, group: "Particle system", hint: "Simulation speed of the particle system." },

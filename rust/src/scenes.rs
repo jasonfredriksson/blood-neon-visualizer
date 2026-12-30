@@ -3,7 +3,7 @@ use crate::{color, params};
 
 pub const PB: usize = 3344;
 pub const POOL: usize = 3392;
-pub const MAX_PARTICLES: usize = 2000;
+pub const MAX_PARTICLES: usize = 20000;
 pub const STRIDE: usize = 6;
 pub const S_INIT: usize = 3380;
 pub const S_SLOW: usize = 3381;
@@ -254,7 +254,7 @@ fn target(state: &[f32], i: usize, t: f32, aspect: f32) -> (f32, f32) {
     return (x * (radius + jitter) * wide, y * (radius + jitter))
 }
 
-/// Advance the fixed 2000-particle pool. No memory is allocated during a frame.
+/// Advance the fixed 20000-particle pool. No memory is allocated during a frame.
 #[allow(clippy::too_many_arguments, unused_assignments, unused_mut, unused_variables)]
 pub fn update_particles(state: &mut [f32], dt_s: f32, beat: u32, aspect: f32) {
     let mut dt = (dt_s).clamp(0.001, 0.1);
@@ -314,9 +314,18 @@ pub fn update_particles(state: &mut [f32], dt_s: f32, beat: u32, aspect: f32) {
         let mut free = state[p + 5] * free_decay;
         let mut phase = unit(i, 0.569840291);
         let (mut tx, mut ty) = target(state, i, t, aspect);
-        let mut length = (x * x + y * y).sqrt();
-        let mut nx = if length > 0.001 { x / length } else { (phase * core::f32::consts::TAU).cos() };
-        let mut ny = if length > 0.001 { y / length } else { (phase * core::f32::consts::TAU).sin() };
+        let mut nx: f32 = 0.0;
+        let mut ny: f32 = 0.0;
+        if beat == 1 || attraction <= 0.0 {
+            let mut length = (x * x + y * y).sqrt();
+            if length > 0.001 {
+                nx = x / length;
+                ny = y / length;
+            } else {
+                nx = (phase * core::f32::consts::TAU).cos();
+                ny = (phase * core::f32::consts::TAU).sin();
+            }
+        }
 
         if drop {
             let mut force = 0.65 + phase * 1.05 + bass * 0.35;
@@ -389,6 +398,8 @@ pub fn particles(pixels: &mut [u8], w: i32, h: i32, state: &mut [f32], dt_s: f32
     let mut rad = ((3.0 * size * res).clamp(1.0, 9.0) as i32);
     let mut trail_rad = if rad > 3 { rad / 2 } else { 1 };
     let mut glow = (style.glow).clamp(0.2, 2.0);
+    let mut dense = count > 2000;
+    let mut density_k = if dense { (1.15 - ((count as f32) - 2000.0) / 18000.0 * 0.25).clamp(0.9, 1.15) } else { 1.0 };
     let mut colors: [f32; 9] = [style.ar, style.ag, style.ab, style.br, style.bg, style.bb, style.cr, style.cg, style.cb];
 
     for i in 0..count {
@@ -403,6 +414,45 @@ pub fn particles(pixels: &mut [u8], w: i32, h: i32, state: &mut [f32], dt_s: f32
         let mut g = colors[c + 1];
         let mut b = colors[c + 2];
         let mut k = (0.82 + heat * 0.38) * glow;
+        if dense {
+            // Dense clouds use additive points; every fourth particle adds a small glow.
+            let mut dk = density_k * k;
+            let mut px = (x as i32);
+            let mut py = (y as i32);
+            if trail > 0.01 && (i % 2) == 0 {
+                let mut back = trail * 0.12;
+                let mut tx = ((x - vx * md * back) as i32);
+                let mut ty = ((y - vy * md * back) as i32);
+                if tx >= 0 && ty >= 0 && tx < w && ty < h {
+                    let mut fade = 0.45 * glow;
+                    color::add_pixel(pixels, (((ty * w) + tx) as usize) * 4, r * fade, g * fade, b * fade);
+                }
+                let mut tx2 = ((x - vx * md * back * 2.0) as i32);
+                let mut ty2 = ((y - vy * md * back * 2.0) as i32);
+                if tx2 >= 0 && ty2 >= 0 && tx2 < w && ty2 < h {
+                    let mut fade = 0.22 * glow;
+                    color::add_pixel(pixels, (((ty2 * w) + tx2) as usize) * 4, r * fade, g * fade, b * fade);
+                }
+            }
+            if px >= 0 && py >= 0 && px < w && py < h {
+                let mut off = (((py * w) + px) as usize) * 4;
+                let mut hot = heat * 75.0;
+                color::add_pixel(pixels, off, (r + hot) * dk, (g + hot) * dk, (b + hot) * dk);
+                if (i % 4) == 0 || size > 1.5 {
+                    if px > 0 && py > 0 && px + 1 < w && py + 1 < h {
+                        let mut gr = r * 0.28 * density_k * glow;
+                        let mut gg = g * 0.28 * density_k * glow;
+                        let mut gb = b * 0.28 * density_k * glow;
+                        let mut row = (w as usize) * 4;
+                        color::add_pixel(pixels, off - 4, gr, gg, gb);
+                        color::add_pixel(pixels, off + 4, gr, gg, gb);
+                        color::add_pixel(pixels, off - row, gr, gg, gb);
+                        color::add_pixel(pixels, off + row, gr, gg, gb);
+                    }
+                }
+            }
+            continue;
+        }
         if trail > 0.01 {
             for j in 1..4usize {
                 let mut back = (j as f32) * trail * 0.075;
@@ -489,5 +539,21 @@ mod tests {
                 assert!(pixels.chunks_exact(4).all(|p| p[3] == 255));
             }
         }
+    }
+    #[test]
+    fn maximum_particle_pool_clamps_and_simulates_twenty_thousand_particles() {
+        let mut state = vec![0.0f32; crate::render::STATE_LEN];
+        crate::render::init(&mut state);
+        assert_eq!(params::set(&mut state, 16, 99999.0), 20000.0);
+        assert_eq!(params::set(&mut state, 16, 1600.0), 1600.0);
+        params::set(&mut state, 16, 20000.0);
+        params::set(&mut state, 10, 1.0);
+        update_particles(&mut state, 0.016, 0, 1.777);
+        state[2737] = 0.9;
+        update_particles(&mut state, 0.016, 1, 1.777);
+        let last = POOL + (MAX_PARTICLES - 1) * STRIDE;
+        assert!(state[last + 5] > 0.8);
+        assert!(state[last].is_finite() && state[last + 1].is_finite());
+        assert_eq!(last + STRIDE, crate::render::STATE_LEN);
     }
 }
