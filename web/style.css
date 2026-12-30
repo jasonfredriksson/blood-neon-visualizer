@@ -1,0 +1,183 @@
+:root {
+  --void: #04020d;
+  --crimson: #ff003c;
+  --magenta: #ff1493;
+  --cyan: #00f5ff;
+  --text: #f4f7ff;
+  --muted: #a6b4d4;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: var(--void);
+  color: var(--text);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+}
+
+.stage {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, #160530 0%, var(--void) 72%);
+}
+
+#canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  image-rendering: auto;
+}
+
+body.hud-hidden .hud-top,
+body.hud-hidden .hud-bottom {
+  display: none;
+}
+
+.hud-top,
+.hud-bottom {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 18px;
+  background: rgba(6, 3, 20, 0.72);
+  border: 1px solid rgba(0, 245, 255, 0.35);
+  box-shadow: 0 0 24px rgba(0, 245, 255, 0.16), inset 0 0 18px rgba(255, 0, 60, 0.12);
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+  z-index: 10;
+}
+
+.hud-top { top: 16px; }
+.hud-bottom { bottom: 16px; flex-wrap: wrap; }
+
+.brand .badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--void);
+  background: linear-gradient(90deg, var(--crimson), var(--cyan));
+  margin-bottom: 4px;
+}
+
+.brand h1 {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 14px rgba(0, 245, 255, 0.75);
+}
+
+.brand .credit {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.brand .credit strong {
+  color: var(--cyan);
+}
+
+.telemetry {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 68px;
+}
+
+.stat .label {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.stat .value {
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cyan);
+  text-shadow: 0 0 10px rgba(0, 245, 255, 0.65);
+}
+
+.control-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid rgba(0, 245, 255, 0.45);
+  background: rgba(12, 6, 36, 0.85);
+  color: var(--text);
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 18px rgba(0, 245, 255, 0.45);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--crimson), var(--magenta));
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 18px rgba(255, 0, 60, 0.55);
+}
+
+.btn-chip.active {
+  background: linear-gradient(135deg, rgba(0, 245, 255, 0.25), rgba(255, 0, 60, 0.3));
+  border-color: var(--cyan);
+  box-shadow: 0 0 16px rgba(0, 245, 255, 0.55);
+}
+
+.file-btn input {
+  display: none;
+}
+
+.select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.select-wrap select {
+  background: rgba(12, 6, 36, 0.95);
+  color: var(--text);
+  border: 1px solid rgba(0, 245, 255, 0.45);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (max-width: 780px) {
+  .hud-top { flex-direction: column; align-items: flex-start; }
+  .stat { align-items: flex-start; }
+}

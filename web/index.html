@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Blood Neon Music Visualizer — Last Tango | Jason Automates</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="stage" data-testid="visualizer-stage">
+    <canvas id="canvas" width="960" height="540" data-testid="visualizer-canvas"></canvas>
+
+    <header class="hud-top" data-testid="hud-top">
+      <div class="brand">
+        <span class="badge">WASM PIXEL BUFFER</span>
+        <h1>BLOOD NEON VISUALIZER</h1>
+        <p class="credit" data-testid="track-credit">Audio: <strong>"Last Tango"</strong> — Original Track by Jason Fredriksson</p>
+      </div>
+      <div class="telemetry" data-testid="hud-telemetry">
+        <div class="stat">
+          <span class="label">ENGINE</span>
+          <span class="value" data-testid="hud-engine">Loading...</span>
+        </div>
+        <div class="stat">
+          <span class="label">WASM</span>
+          <span class="value" data-testid="hud-wasm-size">-- KB</span>
+        </div>
+        <div class="stat">
+          <span class="label">RENDER</span>
+          <span class="value" data-testid="hud-frame-ms">-- ms</span>
+        </div>
+        <div class="stat">
+          <span class="label">FPS</span>
+          <span class="value" data-testid="hud-fps">--</span>
+        </div>
+        <div class="stat">
+          <span class="label">BEATS</span>
+          <span class="value" data-testid="hud-beats">0</span>
+        </div>
+      </div>
+    </header>
+
+    <footer class="hud-bottom" data-testid="hud-controls">
+      <div class="control-group">
+        <button id="btn-play" class="btn btn-primary" data-testid="btn-play">▶ Play "Last Tango"</button>
+        <label class="btn btn-ghost file-btn" for="audio-upload">
+          Load Audio
+          <input id="audio-upload" type="file" accept="audio/*" data-testid="audio-upload" />
+        </label>
+      </div>
+
+      <div class="control-group engine-switch" role="group" aria-label="WASM Engine">
+        <button id="btn-blood" class="btn btn-chip active" data-testid="btn-engine-blood">Blood WASM</button>
+        <button id="btn-rust" class="btn btn-chip" data-testid="btn-engine-rust">Rust WASM</button>
+      </div>
+
+      <div class="control-group">
+        <label class="select-wrap">
+          <span>Title Card</span>
+          <select id="title-mode" data-testid="select-title-mode">
+            <option value="0">Off</option>
+            <option value="1">Jason Automates / Built in Blood</option>
+            <option value="2">Last Tango / WASM</option>
+          </select>
+        </label>
+      </div>
+    </footer>
+  </main>
+
+  <audio id="audio" src="./audio/last-tango.mp3" crossorigin="anonymous" preload="auto" loop></audio>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
