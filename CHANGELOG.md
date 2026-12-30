@@ -3,6 +3,7 @@
 ## [0.5.0] - 2026-12-30
 
 ### Fixed
+- Clippy: the Rust WebAssembly exports that dereference raw pointers are now declared unsafe extern with Safety docs. Exported names and behavior are unchanged.
 - On phones up to 480px the bottom controls no longer run past the right edge and clip the title-card select.
 - Added a Playwright test for the 390px phone viewport: no horizontal overflow, canvas inside the screen, and the engine switch works (tests/mobile.spec.mjs).
 - Playwright now starts its own Node static server and falls back to bundled Chromium when `/usr/bin/google-chrome` is missing, so `npm run test:e2e` runs on Windows and macOS. Tests run with one worker by default for stable canvas timing.
