@@ -95,7 +95,7 @@ pub fn map_log_bands(mags: [f32], mut bands: [f32], smoothing: f32) {
         }
         let raw = peak * 0.65 + (sum / count) * 0.35
         // Perceptual log compression + gentle high-frequency boost
-        let treble_boost = 1.0 + t0 * 1.65
+        let treble_boost = 1.0 + t0 * 5.2
         let val = std.f32.clamp(std.f32.ln(1.0 + raw * 18.0 * treble_boost) / 2.65, 0.0, 1.0)
 
         let prev = bands[b]
