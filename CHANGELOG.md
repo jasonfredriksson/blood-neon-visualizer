@@ -1,6 +1,10 @@
 # Changelog
 
 ## [0.5.0] - 2026-12-30
+
+### Fixed
+- Playwright now starts its own Node static server and falls back to bundled Chromium when `/usr/bin/google-chrome` is missing, so `npm run test:e2e` runs on Windows and macOS. Tests run with one worker by default for stable canvas timing.
+
 ### Added
 - 20,000-particle pools in Blood and Rust, with fast additive point rendering above 2,000 particles.
 - Logarithmic particle count slider and Subtle, Dense and Galaxy density buttons.
