@@ -18,7 +18,13 @@ pub extern "C" fn blood_alloc(size: usize, align: usize) -> *mut u8 {
 }
 
 #[no_mangle]
-pub extern "C" fn blood_free(ptr: *mut u8, size: usize) {
+/// Releases a block returned by [`blood_alloc`].
+///
+/// # Safety
+///
+/// `ptr` must be null or a pointer returned by [`blood_alloc`] with the same `size`,
+/// and it must not be freed more than once.
+pub unsafe extern "C" fn blood_free(ptr: *mut u8, size: usize) {
     if ptr.is_null() {
         return;
     }
@@ -33,7 +39,11 @@ pub extern "C" fn state_len() -> u32 {
 }
 
 #[no_mangle]
-pub extern "C" fn init_state(state_ptr: *mut f32, state_len: usize) {
+/// # Safety
+///
+/// `state_ptr` must be null or point to `state_len` writable, aligned `f32` values
+/// that no other reference aliases for the duration of the call.
+pub unsafe extern "C" fn init_state(state_ptr: *mut f32, state_len: usize) {
     if state_ptr.is_null() {
         return;
     }
@@ -42,7 +52,13 @@ pub extern "C" fn init_state(state_ptr: *mut f32, state_len: usize) {
 }
 
 #[no_mangle]
-pub extern "C" fn analyze_audio(
+/// # Safety
+///
+/// `samples_ptr` must be null or point to `samples_len` readable, aligned `f32` values.
+/// `state_ptr` must be null or point to `state_len` writable, aligned `f32` values.
+/// The two ranges must not overlap, and neither may be aliased by another reference
+/// for the duration of the call.
+pub unsafe extern "C" fn analyze_audio(
     samples_ptr: *const f32,
     samples_len: usize,
     state_ptr: *mut f32,
@@ -58,7 +74,14 @@ pub extern "C" fn analyze_audio(
 }
 
 #[no_mangle]
-pub extern "C" fn render_frame(
+/// # Safety
+///
+/// `samples_ptr` must be null or point to `samples_len` readable, aligned `f32` values.
+/// `pixels_ptr` must be null or point to `pixels_len` writable, aligned bytes.
+/// `state_ptr` must be null or point to `state_len` writable, aligned `f32` values.
+/// These ranges must not overlap, and none may be aliased by another reference
+/// for the duration of the call.
+pub unsafe extern "C" fn render_frame(
     samples_ptr: *const f32,
     samples_len: usize,
     pixels_ptr: *mut u8,
@@ -81,7 +104,11 @@ pub extern "C" fn render_frame(
 
 
 #[no_mangle]
-pub extern "C" fn set_param(state_ptr: *mut f32, state_len: usize, id: u32, value: f32) -> f32 {
+/// # Safety
+///
+/// `state_ptr` must be null or point to `state_len` writable, aligned `f32` values
+/// that no other reference aliases for the duration of the call.
+pub unsafe extern "C" fn set_param(state_ptr: *mut f32, state_len: usize, id: u32, value: f32) -> f32 {
     if state_ptr.is_null() {
         return f32::NAN;
     }
@@ -90,7 +117,11 @@ pub extern "C" fn set_param(state_ptr: *mut f32, state_len: usize, id: u32, valu
 }
 
 #[no_mangle]
-pub extern "C" fn get_param(state_ptr: *const f32, state_len: usize, id: u32) -> f32 {
+/// # Safety
+///
+/// `state_ptr` must be null or point to `state_len` readable, aligned `f32` values
+/// that no other mutable reference aliases for the duration of the call.
+pub unsafe extern "C" fn get_param(state_ptr: *const f32, state_len: usize, id: u32) -> f32 {
     if state_ptr.is_null() {
         return f32::NAN;
     }
@@ -99,7 +130,13 @@ pub extern "C" fn get_param(state_ptr: *const f32, state_len: usize, id: u32) ->
 }
 
 #[no_mangle]
-pub extern "C" fn set_params(
+/// # Safety
+///
+/// `state_ptr` must be null or point to `state_len` writable, aligned `f32` values.
+/// `values_ptr` must be null or point to `values_len` readable, aligned `f32` values.
+/// The two ranges must not overlap, and neither may be aliased by another reference
+/// for the duration of the call.
+pub unsafe extern "C" fn set_params(
     state_ptr: *mut f32,
     state_len: usize,
     values_ptr: *const f32,
