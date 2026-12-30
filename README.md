@@ -57,3 +57,5 @@ npm run test:e2e
 
 ## License
 MIT
+
+The Playwright suite serves `web/` with `node scripts/serve-web.mjs` and uses Playwright's bundled Chromium unless `CHROME_PATH` is set or `/usr/bin/google-chrome` exists, so it runs on Windows, macOS and Linux.
