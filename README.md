@@ -13,7 +13,7 @@ Built for the **Jason Automates** YouTube channel and driven by Jason Fredriksso
   - **Neon airbrush renderer**: perspective cyber-horizon grid, 4 concentric glowing crimson/cyan HUD rings, radial circular spectrum + mirrored horizon bars with floor reflections, white-hot oscilloscope laser ribbon, expanding beat shockwaves, 96 reactive particles, and kinetic neon title cards rendered directly in Blood.
 
 ## Live controls
-Use **Show controls** to adjust audio response, neon palettes, glow, motion, particles, rings, spectrum bars, grid and title cards. Settings are saved in the URL so presets can be shared. **Reset** and **Randomize** are also available. See [live controls](docs/controls.md).
+Use **Show controls** to adjust audio response, neon palettes, custom hexadecimal colors, glow, motion, spectrum bars, grid and title cards. Choose **Classic**, **Particles**, or **Hybrid**, and select rings, polygon, star, spiral, tunnel/wormhole, or waveform ribbon. The particle system uses a fixed pool of up to 2,000 particles, with adjustable size, trails, speed and attraction. Settings are saved in the URL so presets can be shared. **Reset** and **Randomize** are also available. See [live controls](docs/controls.md).
 
 [Live demo](https://jasonautomates.com/apps/blood-visualizer/)
 

@@ -39,3 +39,16 @@ The measurements below are from the initial 0.1.0 release. Both engines subseque
 3. **Disjoint slice borrows:** Like Rust without `split_at_mut`, Blood rejects borrowing two sub-slices of `state` simultaneously, so we copied tiny fixed stack arrays (`[0.0f32; 64]`) for `beat.update_beat`.
 4. **`std.f32.fract` on negatives:** Just like Rust's `f32::fract`, `fract(-0.3)` returns `-0.3`, which initially blew out the left half of our perspective grid until we switched to `std.f32.rem_euclid(x, 1.0)`.
 5. **Bloodshot Linux binary dependency mismatch:** Bloodshot `0.1.1` installed cleanly via its official script, but its prebuilt Linux binary dynamically links against FFmpeg 8 (`libavcodec.so.62`, `libavformat.so.62`, `libswscale.so.9`, `libavutil.so.60`), whereas Debian 13 ships FFmpeg 7 (`.so.61` / `.so.8` / `.so.59`). As a result, we rendered our kinetic neon title cards (`"JASON AUTOMATES"`, `"BUILT IN BLOOD"`) directly inside Blood WASM instead of using Bloodshot.
+
+## Particle scenes (0.3.0)
+
+Average frame time at 960×540, measured in Node on the same host using "Last Tango" (80 measured frames after 10 warm-up frames):
+
+| Scene | Blood | Rust |
+|---|---:|---:|
+| Classic rings | 11.23 ms | 13.45 ms |
+| Particles, star, 1,200 particles | 6.46 ms | 6.97 ms |
+| Hybrid, star, 1,200 particles | 11.96 ms | 14.08 ms |
+| Particles, tunnel, 2,000 particles | 6.88 ms | 7.48 ms |
+
+The Rust scene module was translated from the Blood implementation to keep behavior aligned. Blood has 12 unit tests and Rust has 13.
