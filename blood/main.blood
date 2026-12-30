@@ -1,0 +1,29 @@
+namespace blood_visualizer
+
+@export("state_len")
+pub fn state_len() -> u32 {
+    blood_visualizer.render.STATE_LEN.to_u32()
+}
+
+@export("init_state")
+pub fn init_state(mut state: [f32]) {
+    blood_visualizer.render.init(mut state)
+}
+
+@export("analyze_audio")
+pub fn analyze_audio(samples: [f32], mut state: [f32], dt_s: f32) -> u32 {
+    blood_visualizer.render.step_audio(samples, mut state, dt_s)
+}
+
+@export("render_frame")
+pub fn render_frame(
+    samples: [f32],
+    mut pixels: [u8],
+    mut state: [f32],
+    width: u32,
+    height: u32,
+    time_s: f32,
+    dt_s: f32,
+) -> u32 {
+    blood_visualizer.render.render_rgba(samples, mut pixels, mut state, width, height, time_s, dt_s)
+}
