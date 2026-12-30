@@ -5,13 +5,13 @@ import { countToSlider, sliderToCount, SLIDER_STEPS } from "../../web/quality.js
 export class ControlsPage extends VisualizerPage {
   constructor(page, testInfo) {
     super(page, testInfo);
-    this.panel = page.getByTestId("controls-panel");
-    this.panelToggle = page.getByTestId("btn-controls");
+    this.panel = this.page.getByTestId("controls-panel");
+    this.panelToggle = this.page.getByTestId("btn-controls");
     this.panelToggleAction = this.healable.getByTestId("btn-controls");
     this.controlFields = Object.fromEntries(PARAMS.map(p => [p.key, {
-      main: page.getByTestId("controls-" + p.key),
-      exact: page.getByTestId("controls-" + p.key + (p.color ? "-hex" : "-value")),
-      error: page.getByTestId("controls-error-" + p.key),
+      main: this.page.getByTestId("controls-" + p.key),
+      exact: this.page.getByTestId("controls-" + p.key + (p.color ? "-hex" : "-value")),
+      error: this.page.getByTestId("controls-error-" + p.key),
       action: this.healable.getByTestId("controls-" + p.key),
       exactAction: this.healable.getByTestId("controls-" + p.key + (p.color ? "-hex" : "-value")),
     }]));

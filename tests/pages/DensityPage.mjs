@@ -3,9 +3,9 @@ import { ControlsPage } from "./ControlsPage.mjs";
 export class DensityPage extends ControlsPage {
   constructor(page, info) {
     super(page, info);
-    this.adaptive = page.getByTestId("controls-adaptive");
+    this.adaptive = this.page.getByTestId("controls-adaptive");
     this.adaptiveAction = this.healable.getByTestId("controls-adaptive");
-    this.particleHud = page.getByTestId("hud-particles");
+    this.particleHud = this.page.getByTestId("hud-particles");
     this.density = Object.fromEntries(["subtle", "dense", "galaxy"].map(k => [k, this.healable.getByTestId("density-" + k)]));
   }
 

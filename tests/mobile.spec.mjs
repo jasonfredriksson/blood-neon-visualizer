@@ -1,13 +1,13 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.mjs";
 import { VisualizerPage } from "./pages/VisualizerPage.mjs";
 
 test.describe("Blood Neon Music Visualizer on a phone viewport", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("fits a 390px screen without horizontal overflow and keeps the main controls usable", async ({ page }, testInfo) => {
+  test("fits a 390px screen without horizontal overflow and keeps the main controls usable", async ({ healablePage }) => {
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    const viz = new VisualizerPage(page, testInfo);
+    healablePage.page.on("pageerror", (e) => errors.push(e.message));
+    const viz = new VisualizerPage(healablePage);
 
     await test.step("Open the visualizer at 390px", async () => {
       await viz.goto();

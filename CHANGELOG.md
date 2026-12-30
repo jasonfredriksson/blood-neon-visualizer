@@ -2,6 +2,9 @@
 
 ## [0.5.0] - 2026-12-30
 
+### Changed
+- Playwright specs import test and expect from tests/fixtures.mjs and use the healablePage fixture. Page objects extend a shared BasePage built on the PSH BasePage, and fixed waits are replaced by waits for painted animation frames. The page-object constructor still accepts a raw Playwright Page.
+
 ### Fixed
 - Clippy: the Rust WebAssembly exports that dereference raw pointers are now declared unsafe extern with Safety docs. Exported names and behavior are unchanged.
 - On phones up to 480px the bottom controls no longer run past the right edge and clip the title-card select.

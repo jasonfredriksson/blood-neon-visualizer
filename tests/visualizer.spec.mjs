@@ -1,12 +1,12 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.mjs";
 import { VisualizerPage } from "./pages/VisualizerPage.mjs";
 
 test.describe("Blood Neon Music Visualizer", () => {
-  test("loads Blood WASM by default and renders neon crimson + cyan pixels", async ({ page }, testInfo) => {
+  test("loads Blood WASM by default and renders neon crimson + cyan pixels", async ({ healablePage }) => {
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    healablePage.page.on("pageerror", (e) => errors.push(e.message));
 
-    const viz = new VisualizerPage(page, testInfo);
+    const viz = new VisualizerPage(healablePage);
     await viz.goto();
 
     await expect(viz.canvas).toBeVisible();
@@ -24,8 +24,8 @@ test.describe("Blood Neon Music Visualizer", () => {
     expect(errors).toEqual([]);
   });
 
-  test("switches live between Blood WASM and Rust WASM engines", async ({ page }, testInfo) => {
-    const viz = new VisualizerPage(page, testInfo);
+  test("switches live between Blood WASM and Rust WASM engines", async ({ healablePage }) => {
+    const viz = new VisualizerPage(healablePage);
     await viz.goto();
 
     await expect(viz.hudEngine).toContainText("Blood");
@@ -39,8 +39,8 @@ test.describe("Blood Neon Music Visualizer", () => {
     await expect(viz.hudEngine).toContainText("Blood");
   });
 
-  test("enables kinetic neon title card mode inside Blood WASM", async ({ page }, testInfo) => {
-    const viz = new VisualizerPage(page, testInfo);
+  test("enables kinetic neon title card mode inside Blood WASM", async ({ healablePage }) => {
+    const viz = new VisualizerPage(healablePage);
     await viz.goto();
 
     await viz.setTitleMode(1);
@@ -49,11 +49,11 @@ test.describe("Blood Neon Music Visualizer", () => {
     await expect(viz.titleModeSelect).toHaveValue("1");
   });
 
-  test("play button toggles audio playback without runtime errors", async ({ page }, testInfo) => {
+  test("play button toggles audio playback without runtime errors", async ({ healablePage }) => {
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    healablePage.page.on("pageerror", (e) => errors.push(e.message));
 
-    const viz = new VisualizerPage(page, testInfo);
+    const viz = new VisualizerPage(healablePage);
     await viz.goto();
     await viz.clickPlay();
 

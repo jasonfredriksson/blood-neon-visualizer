@@ -1,30 +1,39 @@
-import { createHealablePage } from "playwright-self-healing";
+import { createHealablePage, HealablePage } from "playwright-self-healing";
+import { BasePage } from "./BasePage.mjs";
 
 /**
  * Page Object for the Blood Neon Music Visualizer demo.
  * All locators live here (using PSH HealablePage for interactions and Playwright locators for assertions);
  * all assertions live in test specs.
  */
-export class VisualizerPage {
-  constructor(page, testInfo) {
-    this.page = page;
-    this.healable = createHealablePage(page, {
-      testName: testInfo?.title,
-      testFile: testInfo?.file,
-    });
+export class VisualizerPage extends BasePage {
+  /**
+   * Pass the healablePage fixture. A raw Playwright Page is still accepted so
+   * older callers keep working; it is wrapped in a HealablePage.
+   */
+  constructor(pageOrHealable, testInfo) {
+    const healable =
+      pageOrHealable instanceof HealablePage
+        ? pageOrHealable
+        : createHealablePage(pageOrHealable, {
+            testName: testInfo?.title ?? 'page-object',
+            testFile: testInfo?.file ?? 'page-object',
+          });
+    super(healable);
+    this.healable = this.healablePage;
 
     // Assertion locators (Playwright Locator — never heal assertions!)
-    this.canvas = page.getByTestId("visualizer-canvas");
-    this.playButton = page.getByTestId("btn-play");
-    this.bloodEngineButton = page.getByTestId("btn-engine-blood");
-    this.rustEngineButton = page.getByTestId("btn-engine-rust");
-    this.titleModeSelect = page.getByTestId("select-title-mode");
-    this.hudEngine = page.getByTestId("hud-engine");
-    this.hudWasmSize = page.getByTestId("hud-wasm-size");
-    this.hudFps = page.getByTestId("hud-fps");
-    this.hudFrameMs = page.getByTestId("hud-frame-ms");
-    this.hudBeats = page.getByTestId("hud-beats");
-    this.trackCredit = page.getByTestId("track-credit");
+    this.canvas = this.page.getByTestId("visualizer-canvas");
+    this.playButton = this.page.getByTestId("btn-play");
+    this.bloodEngineButton = this.page.getByTestId("btn-engine-blood");
+    this.rustEngineButton = this.page.getByTestId("btn-engine-rust");
+    this.titleModeSelect = this.page.getByTestId("select-title-mode");
+    this.hudEngine = this.page.getByTestId("hud-engine");
+    this.hudWasmSize = this.page.getByTestId("hud-wasm-size");
+    this.hudFps = this.page.getByTestId("hud-fps");
+    this.hudFrameMs = this.page.getByTestId("hud-frame-ms");
+    this.hudBeats = this.page.getByTestId("hud-beats");
+    this.trackCredit = this.page.getByTestId("track-credit");
 
     // Healable action locators (PSH heals actions/locators, never assertions!)
     this.playAction = this.healable.getByTestId("btn-play");
@@ -36,29 +45,29 @@ export class VisualizerPage {
   async goto(query = "") {
     await this.healable.goto("/" + query);
     await this.page.waitForFunction(() => window.__VISUALIZER_READY__ === true);
-    await this.page.waitForTimeout(450);
+    await this.waitForFrames(4);
   }
 
   async switchToRust() {
     await this.rustAction.click();
     await this.page.waitForFunction(() => window.__VISUALIZER_ENGINE__ === "rust");
-    await this.page.waitForTimeout(450);
+    await this.waitForFrames(4);
   }
 
   async switchToBlood() {
     await this.bloodAction.click();
     await this.page.waitForFunction(() => window.__VISUALIZER_ENGINE__ === "blood");
-    await this.page.waitForTimeout(450);
+    await this.waitForFrames(4);
   }
 
   async setTitleMode(mode) {
     await this.titleSelectAction.selectOption(String(mode));
-    await this.page.waitForTimeout(300);
+    await this.waitForFrames(3);
   }
 
   async clickPlay() {
     await this.playAction.click();
-    await this.page.waitForTimeout(300);
+    await this.waitForFrames(3);
   }
 
   async pageWidths() {
@@ -88,5 +97,17 @@ export class VisualizerPage {
       }
       return { width, height, bright, crimson, cyan };
     });
+  }
+
+  /** Wait until the browser has painted the given number of animation frames. */
+  async waitForFrames(count = 3) {
+    await this.page.evaluate(
+      (n) =>
+        new Promise((resolve) => {
+          const step = () => (n-- <= 0 ? resolve() : requestAnimationFrame(step));
+          requestAnimationFrame(step);
+        }),
+      count,
+    );
   }
 }

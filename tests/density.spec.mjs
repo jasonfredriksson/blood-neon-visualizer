@@ -1,12 +1,12 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.mjs";
 import { DensityPage } from "./pages/DensityPage.mjs";
 import { PARAMS } from "../web/params.js";
 
 const idx = key => PARAMS.findIndex(p => p.key === key);
 
 test.describe("High particle density", () => {
-  test("logarithmic slider reaches 20000 and preserves existing presets", async ({ page }, info) => {
-    const viz = new DensityPage(page, info);
+  test("logarithmic slider reaches 20000 and preserves existing presets", async ({ healablePage }) => {
+    const viz = new DensityPage(healablePage);
     await viz.goto("?scene=1&shape=2&pcount=1600");
     await viz.openControls();
     expect((await viz.wasmValues())[idx("pcount")]).toBe(1600);
@@ -33,8 +33,8 @@ test.describe("High particle density", () => {
     expect((await viz.sampleCanvasStats()).bright).toBeGreaterThan(20);
   });
 
-  test("density presets set counts and enable a particle scene", async ({ page }, info) => {
-    const viz = new DensityPage(page, info);
+  test("density presets set counts and enable a particle scene", async ({ healablePage }) => {
+    const viz = new DensityPage(healablePage);
     await viz.goto();
     await viz.openControls();
     await viz.setDensity("galaxy");
@@ -50,9 +50,9 @@ test.describe("High particle density", () => {
     expect(await viz.effective()).toBe(1200);
   });
 
-  test("adaptive quality reduces rendered particles on slow frames and can be disabled", async ({ page }, info) => {
+  test("adaptive quality reduces rendered particles on slow frames and can be disabled", async ({ healablePage }) => {
     test.setTimeout(45000);
-    const viz = new DensityPage(page, info);
+    const viz = new DensityPage(healablePage);
     await viz.simulateSlowFrames();
     await viz.goto("?scene=1&pcount=20000");
     await viz.openControls();

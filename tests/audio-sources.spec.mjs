@@ -1,12 +1,12 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.mjs";
 import { AudioPage } from "./pages/AudioPage.mjs";
 import { PARAMS } from "../web/params.js";
 
 const idx = key => PARAMS.findIndex(p => p.key === key);
 
 test.describe("Audio sources", () => {
-  test("defaults to Last Tango and switches between all sources", async ({ page }, info) => {
-    const viz = new AudioPage(page, info);
+  test("defaults to Last Tango and switches between all sources", async ({ healablePage }) => {
+    const viz = new AudioPage(healablePage);
     await viz.mockCapture();
     await viz.goto();
     await viz.openAudio();
@@ -42,11 +42,11 @@ test.describe("Audio sources", () => {
     expect(state.mediaSrc).toContain("/audio/last-tango.mp3");
   });
 
-  test("loads local files by choosing and dropping without uploading", async ({ page }, info) => {
-    const viz = new AudioPage(page, info);
+  test("loads local files by choosing and dropping without uploading", async ({ healablePage }) => {
+    const viz = new AudioPage(healablePage);
     await viz.mockCapture();
     const writes = [];
-    page.on("request", r => { if (!["GET","HEAD"].includes(r.method())) writes.push(r.url()); });
+    healablePage.page.on("request", r => { if (!["GET","HEAD"].includes(r.method())) writes.push(r.url()); });
     await viz.goto();
     await viz.openAudio();
     await viz.selectSource("file");
@@ -62,8 +62,8 @@ test.describe("Audio sources", () => {
     expect(writes).toEqual([]);
   });
 
-  test("rejects unsupported, empty, oversized and corrupt files", async ({ page }, info) => {
-    const viz = new AudioPage(page, info);
+  test("rejects unsupported, empty, oversized and corrupt files", async ({ healablePage }) => {
+    const viz = new AudioPage(healablePage);
     await viz.goto();
     await viz.openAudio();
     await viz.selectSource("file");
@@ -87,8 +87,8 @@ test.describe("Audio sources", () => {
     await expect(viz.audioStatus).toContainText("Playing local-song.wav");
   });
 
-  test("explains when shared content has no audio", async ({ page }, info) => {
-    const viz = new AudioPage(page, info);
+  test("explains when shared content has no audio", async ({ healablePage }) => {
+    const viz = new AudioPage(healablePage);
     await viz.mockCapture({noAudio:true});
     await viz.goto();
     await viz.openAudio();
@@ -98,8 +98,8 @@ test.describe("Audio sources", () => {
     expect((await viz.captureState()).tracks.every(t => t.state === "ended")).toBeTruthy();
   });
 
-  test("reports denied microphone permission", async ({ page }, info) => {
-    const viz = new AudioPage(page, info);
+  test("reports denied microphone permission", async ({ healablePage }) => {
+    const viz = new AudioPage(healablePage);
     await viz.mockCapture({denyMic:true});
     await viz.goto();
     await viz.openAudio();
@@ -108,8 +108,8 @@ test.describe("Audio sources", () => {
     await expect(viz.sourceError).toContainText("Microphone permission was denied");
   });
 
-  test("reports unsupported display capture", async ({ page }, info) => {
-    const viz = new AudioPage(page, info);
+  test("reports unsupported display capture", async ({ healablePage }) => {
+    const viz = new AudioPage(healablePage);
     await viz.mockCapture({unsupported:true});
     await viz.goto();
     await viz.openAudio();
@@ -117,37 +117,37 @@ test.describe("Audio sources", () => {
     await expect(viz.unavailable).toBeVisible();
   });
 
-  test("disables Spotify until a client ID is configured", async ({ page }, info) => {
-    const viz = new AudioPage(page, info);
+  test("disables Spotify until a client ID is configured", async ({ healablePage }) => {
+    const viz = new AudioPage(healablePage);
     await viz.goto();
     await viz.openAudio();
     await expect(viz.spotifyConnect).toBeDisabled();
     await expect(viz.spotifyStatus).toContainText("not configured");
   });
 
-  test("connects Spotify with PKCE and applies boosted album colors", async ({ page }, info) => {
-    const viz = new AudioPage(page, info);
+  test("connects Spotify with PKCE and applies boosted album colors", async ({ healablePage }) => {
+    const viz = new AudioPage(healablePage);
     let authorize;
     let tokenBody;
-    await page.route("**/spotify-config.js", route => route.fulfill({
+    await healablePage.page.route("**/spotify-config.js", route => route.fulfill({
       contentType:"text/javascript",
       body:'export const SPOTIFY_CLIENT_ID = "0123456789abcdef0123456789abcdef";'
     }));
-    await page.route("https://accounts.spotify.com/authorize?**", async route => {
+    await healablePage.page.route("https://accounts.spotify.com/authorize?**", async route => {
       authorize = new URL(route.request().url());
       const callback = new URL(authorize.searchParams.get("redirect_uri"));
       callback.searchParams.set("code","test-code");
       callback.searchParams.set("state",authorize.searchParams.get("state"));
       await route.fulfill({status:302,headers:{location:callback.href}});
     });
-    await page.route("https://accounts.spotify.com/api/token", async route => {
+    await healablePage.page.route("https://accounts.spotify.com/api/token", async route => {
       tokenBody = new URLSearchParams(route.request().postData());
       await route.fulfill({json:{access_token:"test-access",refresh_token:"test-refresh",expires_in:3600}});
     });
-    await page.route("https://api.spotify.com/v1/me/player/currently-playing**", route => route.fulfill({
+    await healablePage.page.route("https://api.spotify.com/v1/me/player/currently-playing**", route => route.fulfill({
       json:{is_playing:true,item:{id:"track1",name:"Test Track",artists:[{name:"Test Artist"}],album:{images:[{url:"https://i.scdn.co/test.svg"}]}}}
     }));
-    await page.route("https://i.scdn.co/test.svg", route => route.fulfill({
+    await healablePage.page.route("https://i.scdn.co/test.svg", route => route.fulfill({
       contentType:"image/svg+xml",headers:{"Access-Control-Allow-Origin":"*"},
       body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#176660"/><rect width="12" height="32" fill="#661744"/></svg>'
     }));
