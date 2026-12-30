@@ -61,6 +61,17 @@ export class VisualizerPage {
     await this.page.waitForTimeout(300);
   }
 
+  async pageWidths() {
+    return await this.page.evaluate(() => ({
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+    }));
+  }
+
+  async canvasBox() {
+    return await this.canvas.boundingBox();
+  }
+
   async sampleCanvasStats() {
     return await this.page.evaluate(() => {
       const c = document.querySelector('[data-testid="visualizer-canvas"]');
