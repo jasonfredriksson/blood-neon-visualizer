@@ -1,9 +1,8 @@
 use crate::color;
-
 // Rust parity implementation of the Blood parameter module.
 
 pub const PARAM_BASE: usize = 3344;
-pub const PARAM_COUNT: usize = 10;
+pub const PARAM_COUNT: usize = 21;
 
 #[allow(clippy::too_many_arguments, unused_assignments, unused_mut, unused_variables)]
 pub fn param_index(id: usize) -> usize {
@@ -23,6 +22,17 @@ pub fn param_min(id: usize) -> f32 {
     if id == 7 { return 8.0 }
     if id == 8 { return 0.0 }
     if id == 9 { return 0.0 }
+    if id == 10 { return 0.0 }
+    if id == 11 { return 0.0 }
+    if id == 12 { return 3.0 }
+    if id == 13 { return 0.0 }
+    if id == 14 { return 0.0 }
+    if id == 15 { return 0.0 }
+    if id == 16 { return 0.0 }
+    if id == 17 { return 0.5 }
+    if id == 18 { return 0.0 }
+    if id == 19 { return 0.1 }
+    if id == 20 { return -1.0 }
     return 0.0
 }
 
@@ -31,13 +41,24 @@ pub fn param_max(id: usize) -> f32 {
     if id == 0 { return 3.0 }
     if id == 1 { return 2.0 }
     if id == 2 { return 2.0 }
-    if id == 3 { return 4.0 }
+    if id == 3 { return 5.0 }
     if id == 4 { return 3.0 }
     if id == 5 { return 96.0 }
     if id == 6 { return 8.0 }
     if id == 7 { return 128.0 }
     if id == 8 { return 1.0 }
     if id == 9 { return 2.0 }
+    if id == 10 { return 2.0 }
+    if id == 11 { return 5.0 }
+    if id == 12 { return 12.0 }
+    if id == 13 { return 16777215.0 }
+    if id == 14 { return 16777215.0 }
+    if id == 15 { return 16777215.0 }
+    if id == 16 { return 2000.0 }
+    if id == 17 { return 3.0 }
+    if id == 18 { return 1.0 }
+    if id == 19 { return 3.0 }
+    if id == 20 { return 3.0 }
     return 0.0
 }
 
@@ -53,6 +74,17 @@ pub fn param_default(id: usize) -> f32 {
     if id == 7 { return 64.0 }
     if id == 8 { return 1.0 }
     if id == 9 { return 0.0 }
+    if id == 10 { return 0.0 }
+    if id == 11 { return 0.0 }
+    if id == 12 { return 5.0 }
+    if id == 13 { return 16711740.0 }
+    if id == 14 { return 62975.0 }
+    if id == 15 { return 16716980.0 }
+    if id == 16 { return 1200.0 }
+    if id == 17 { return 1.0 }
+    if id == 18 { return 0.6 }
+    if id == 19 { return 1.0 }
+    if id == 20 { return 1.0 }
     return 0.0
 }
 
@@ -64,7 +96,7 @@ pub fn sanitize(id: usize, value: f32) -> f32 {
     let mut lo = param_min(id);
     let mut hi = param_max(id);
     let mut bounded = (value).clamp(lo, hi);
-    if id == 3 || id == 5 || id == 6 || id == 7 || id == 8 || id == 9 { return (bounded).round() }
+    if id == 3 || id == 5 || id == 6 || id == 7 || id == 8 || id == 9 || id == 10 || id == 11 || id == 12 || id == 13 || id == 14 || id == 15 || id == 16 { return (bounded).round() }
     return bounded
 }
 
@@ -148,6 +180,7 @@ pub fn style(state: &[f32]) -> Style {
     if p == 2 { return make_style(true, glow, 10289407.0, 16770560.0, 16711850.0) }
     if p == 3 { return make_style(true, glow, 16732160.0, 26367.0, 16711884.0) }
     if p == 4 { return make_style(true, glow, 65382.0, 2647295.0, 62975.0) }
+    if p == 5 { return make_style(true, glow, state[PARAM_BASE + 13], state[PARAM_BASE + 14], state[PARAM_BASE + 15]) }
     return make_style(false, glow, 16711740.0, 62975.0, 16716980.0)
 }
 

@@ -3,6 +3,7 @@ pub mod color;
 pub mod fft;
 pub mod params;
 pub mod render;
+pub mod scenes;
 
 use core::alloc::Layout;
 use std::alloc::{alloc, dealloc};

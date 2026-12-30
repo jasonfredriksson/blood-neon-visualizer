@@ -22,7 +22,7 @@ pub const OFF_RINGS: u64 = 2744
 pub const RING_COUNT: u64 = 6
 pub const OFF_PARTICLES: u64 = 2768
 pub const PARTICLE_COUNT: u64 = 96
-pub const STATE_LEN: u64 = 3392
+pub const STATE_LEN: u64 = 15392
 pub const PB: u64 = 3344
 pub const OFF_CLOCK: u64 = 3376
 pub const OFF_CLOCK_MODE: u64 = 3377
@@ -393,270 +393,285 @@ pub fn render_rgba(
     let horizon_y = (hf * 0.72).to_i32()
     let grid_scroll = std.f32.fract(time_s * (1.2 + pulse * 0.6))
 
-    // 1. Background: deep 90s airbrush twilight void + radial neon reactor nebula + cyber-grid
-    let y = 0
-    loop {
-        if y >= h { break }
-        let yf = y.to_f32()
-        let v = yf / hf
-        let dy = (yf - cy) / min_dim
-        let dy2 = dy * dy
-
-        // Vertical airbrush twilight backdrop (deep indigo -> electric violet horizon -> obsidian floor)
-        let (base_r, base_g, base_b): (f32, f32, f32) = if y < horizon_y {
-            let hv = yf / horizon_y.to_f32()
-            let glow = hv * hv * hv
-            (
-                4.0 + glow * (36.0 + flash * 45.0),
-                2.0 + glow * (8.0 + highs * 18.0),
-                14.0 + glow * (48.0 + mids * 32.0),
-            )
-        } else {
-            let fv = (yf - horizon_y.to_f32()) / std.f32.max(1.0, hf - horizon_y.to_f32())
-            (
-                14.0 * (1.0 - fv * 0.75) + flash * 18.0,
-                3.0 + fv * 8.0,
-                28.0 * (1.0 - fv * 0.55),
-            )
-        }
-
-        // Perspective horizontal grid line check below horizon
-        let h_line: f32 = 0.0
-        let depth_z: f32 = 1.0
-        if y >= horizon_y {
-            let py = (yf - horizon_y.to_f32() + 1.0) / std.f32.max(1.0, hf - horizon_y.to_f32())
-            depth_z = 1.0 / (py + 0.045)
-            let gz = std.f32.rem_euclid(depth_z * 0.85 - grid_scroll, 1.0)
-            let dist_h = std.f32.min(gz, 1.0 - gz)
-            if dist_h < 0.055 {
-                h_line = (1.0 - dist_h / 0.055) * std.f32.clamp(py * 2.2, 0.0, 1.0)
-            }
-        }
-
-        let row_off = (y * w).to_u64()
-        let x = 0
+    let scene = state[PB + 10].to_i32()
+    if scene == 1 {
+        blood_visualizer.scenes.background(mut pixels, w, h, state, time_s, style)
+        blood_visualizer.scenes.particles(mut pixels, w, h, mut state, dt_s, beat_flag, style)
+    } else {
+        // 1. Background: deep 90s airbrush twilight void + radial neon reactor nebula + cyber-grid
+        let y = 0
         loop {
-            if x >= w { break }
-            let xf = x.to_f32()
-            let dx = (xf - cx) / min_dim
-            let d2 = dx * dx + dy2
+            if y >= h { break }
+            let yf = y.to_f32()
+            let v = yf / hf
+            let dy = (yf - cy) / min_dim
+            let dy2 = dy * dy
 
-            // Soft airbrush crimson/cyan nebula bloom around reactor
-            let nebula = (0.045 + pulse * 0.055 + flash * 0.04) / (d2 + 0.055)
-            let side = std.f32.clamp(0.5 + dx * 0.9, 0.0, 1.0)
-            let r = base_r + nebula * (1.0 - side * 0.75) * 140.0
-            let g = base_g + nebula * side * 120.0
-            let b = base_b + nebula * (70.0 + side * 110.0)
-            if style.custom {
-                r = base_r * 0.5 + nebula * ((1.0 - side) * style.ar + side * style.br) * 0.55
-                g = base_g + nebula * ((1.0 - side) * style.ag + side * style.bg) * 0.55
-                b = base_b * 0.5 + nebula * ((1.0 - side) * style.ab + side * style.bb) * 0.55
-            }
-            if style.glow != 1.0 {
-                r = r * (0.45 + 0.55 * style.glow)
-                g = g * (0.45 + 0.55 * style.glow)
-                b = b * (0.45 + 0.55 * style.glow)
+            // Vertical airbrush twilight backdrop (deep indigo -> electric violet horizon -> obsidian floor)
+            let (base_r, base_g, base_b): (f32, f32, f32) = if y < horizon_y {
+                let hv = yf / horizon_y.to_f32()
+                let glow = hv * hv * hv
+                (
+                    4.0 + glow * (36.0 + flash * 45.0),
+                    2.0 + glow * (8.0 + highs * 18.0),
+                    14.0 + glow * (48.0 + mids * 32.0),
+                )
+            } else {
+                let fv = (yf - horizon_y.to_f32()) / std.f32.max(1.0, hf - horizon_y.to_f32())
+                (
+                    14.0 * (1.0 - fv * 0.75) + flash * 18.0,
+                    3.0 + fv * 8.0,
+                    28.0 * (1.0 - fv * 0.55),
+                )
             }
 
-            // Perspective vertical grid lines below horizon
-            if grid_on && y >= horizon_y {
-                let gx_world = (xf - cx) / (wf * 0.12) * (depth_z * 0.14)
-                let gx = std.f32.rem_euclid(gx_world, 1.0)
-                let dist_v = std.f32.min(gx, 1.0 - gx)
-                let v_line = if dist_v < 0.045 { (1.0 - dist_v / 0.045) * 0.85 } else { 0.0 }
-                let grid_k = std.f32.max(h_line, v_line) * (0.55 + pulse * 0.45 + flash * 0.35)
-                if grid_k > 0.01 {
-                    // Alternating cyan & crimson grid energy
-                    if style.custom {
-                        let mix = std.f32.clamp(side * 0.7 + (1.0 - flash) * 0.3, 0.0, 1.0)
-                        r = r + grid_k * std.f32.lerp(style.ar, style.br, mix) * style.glow
-                        g = g + grid_k * std.f32.lerp(style.ag, style.bg, mix) * style.glow
-                        b = b + grid_k * std.f32.lerp(style.ab, style.bb, mix) * style.glow
-                    } else {
-                        r = r + grid_k * (65.0 + flash * 165.0)
-                        g = g + grid_k * (205.0 - flash * 60.0)
-                        b = b + grid_k * 255.0
+            // Perspective horizontal grid line check below horizon
+            let h_line: f32 = 0.0
+            let depth_z: f32 = 1.0
+            if y >= horizon_y {
+                let py = (yf - horizon_y.to_f32() + 1.0) / std.f32.max(1.0, hf - horizon_y.to_f32())
+                depth_z = 1.0 / (py + 0.045)
+                let gz = std.f32.rem_euclid(depth_z * 0.85 - grid_scroll, 1.0)
+                let dist_h = std.f32.min(gz, 1.0 - gz)
+                if dist_h < 0.055 {
+                    h_line = (1.0 - dist_h / 0.055) * std.f32.clamp(py * 2.2, 0.0, 1.0)
+                }
+            }
+
+            let row_off = (y * w).to_u64()
+            let x = 0
+            loop {
+                if x >= w { break }
+                let xf = x.to_f32()
+                let dx = (xf - cx) / min_dim
+                let d2 = dx * dx + dy2
+
+                // Soft airbrush crimson/cyan nebula bloom around reactor
+                let nebula = (0.045 + pulse * 0.055 + flash * 0.04) / (d2 + 0.055)
+                let side = std.f32.clamp(0.5 + dx * 0.9, 0.0, 1.0)
+                let r = base_r + nebula * (1.0 - side * 0.75) * 140.0
+                let g = base_g + nebula * side * 120.0
+                let b = base_b + nebula * (70.0 + side * 110.0)
+                if style.custom {
+                    r = base_r * 0.5 + nebula * ((1.0 - side) * style.ar + side * style.br) * 0.55
+                    g = base_g + nebula * ((1.0 - side) * style.ag + side * style.bg) * 0.55
+                    b = base_b * 0.5 + nebula * ((1.0 - side) * style.ab + side * style.bb) * 0.55
+                }
+                if style.glow != 1.0 {
+                    r = r * (0.45 + 0.55 * style.glow)
+                    g = g * (0.45 + 0.55 * style.glow)
+                    b = b * (0.45 + 0.55 * style.glow)
+                }
+
+                // Perspective vertical grid lines below horizon
+                if grid_on && y >= horizon_y {
+                    let gx_world = (xf - cx) / (wf * 0.12) * (depth_z * 0.14)
+                    let gx = std.f32.rem_euclid(gx_world, 1.0)
+                    let dist_v = std.f32.min(gx, 1.0 - gx)
+                    let v_line = if dist_v < 0.045 { (1.0 - dist_v / 0.045) * 0.85 } else { 0.0 }
+                    let grid_k = std.f32.max(h_line, v_line) * (0.55 + pulse * 0.45 + flash * 0.35)
+                    if grid_k > 0.01 {
+                        // Alternating cyan & crimson grid energy
+                        if style.custom {
+                            let mix = std.f32.clamp(side * 0.7 + (1.0 - flash) * 0.3, 0.0, 1.0)
+                            r = r + grid_k * std.f32.lerp(style.ar, style.br, mix) * style.glow
+                            g = g + grid_k * std.f32.lerp(style.ag, style.bg, mix) * style.glow
+                            b = b + grid_k * std.f32.lerp(style.ab, style.bb, mix) * style.glow
+                        } else {
+                            r = r + grid_k * (65.0 + flash * 165.0)
+                            g = g + grid_k * (205.0 - flash * 60.0)
+                            b = b + grid_k * 255.0
+                        }
                     }
                 }
+
+                // Beat edge vignette flash (crimson left/top, cyan right/bottom)
+                if flash > 0.02 {
+                    let edge_x = std.f32.max(0.0, std.f32.max(0.14 - xf / wf, xf / wf - 0.86)) / 0.14
+                    let edge_y = std.f32.max(0.0, std.f32.max(0.12 - v, v - 0.88)) / 0.12
+                    let edge = std.f32.max(edge_x, edge_y) * flash
+                    if edge > 0.01 {
+                        r = r + edge * (1.0 - side * 0.6) * 185.0
+                        g = g + edge * side * 165.0
+                        b = b + edge * (90.0 + side * 140.0)
+                    }
+                }
+
+                let off = (row_off + x.to_u64()) * 4
+                pixels[off] = blood_visualizer.color.clamp_u8(r)
+                pixels[off + 1] = blood_visualizer.color.clamp_u8(g)
+                pixels[off + 2] = blood_visualizer.color.clamp_u8(b)
+                pixels[off + 3] = 255
+                x = x + 1
+            }
+            y = y + 1
+        }
+
+        // Horizon laser beam
+        let hz_col = blood_visualizer.params.palette(style, 0.88 - flash * 0.5, 1.1 + flash * 0.6)
+        let hy0 = if horizon_y - 2 < 0 { 0 } else { horizon_y - 2 }
+        let hy1 = if !grid_on { -1 } else if horizon_y + 2 >= h { h - 1 } else { horizon_y + 2 }
+        let hy = hy0
+        loop {
+            if hy > hy1 { break }
+            let dist = if hy >= horizon_y { hy - horizon_y } else { horizon_y - hy }
+            let k = 1.0 - dist.to_f32() * 0.35
+            let roff = (hy * w).to_u64()
+            for x in 0..w_u32.to_u64() {
+                let off = (roff + x) * 4
+                blood_visualizer.color.add_pixel(mut pixels, off, hz_col.r.to_f32() * k, hz_col.g.to_f32() * k, hz_col.b.to_f32() * k)
+            }
+            hy = hy + 1
+        }
+
+        // 2. Mirrored Horizon Spectrum Bars (64 bands across bottom-center)
+        let bar_area_w = wf * 0.86
+        let bar_left = (wf - bar_area_w) * 0.5
+        let bar_count = state[PB + 7].to_u64()
+        let bar_step = bar_area_w / bar_count.to_f32()
+        let bar_w = std.f32.max(2.0, bar_step * 0.68).to_i32()
+        let max_bar_h = hf * 0.27
+        for b in 0..bar_count {
+            let band_t = b.to_f32() / (bar_count - 1).to_f32()
+            let band_pos = band_t * 63.0
+            let band_i = std.f32.floor(band_pos).to_u64()
+            let band_j = if band_i < 63 { band_i + 1 } else { 63 }
+            let energy = if bar_count == 64 { state[OFF_BANDS + b] } else { std.f32.lerp(state[OFF_BANDS + band_i], state[OFF_BANDS + band_j], band_pos - band_i.to_f32()) }
+            let bh = (energy * max_bar_h * (0.85 + pulse * 0.28)).to_i32()
+            let bx0 = (bar_left + b.to_f32() * bar_step).to_i32()
+            let bx1 = if bx0 + bar_w >= w { w - 1 } else { bx0 + bar_w }
+            let hue_t = band_t
+            let col = blood_visualizer.params.palette(style, hue_t, 0.95 + energy * 0.65)
+            let cr = col.r.to_f32()
+            let cg = col.g.to_f32()
+            let cb = col.b.to_f32()
+
+            // Rising bar above horizon
+            let top_y = if horizon_y - bh < 0 { 0 } else { horizon_y - bh }
+            let by = top_y
+            loop {
+                if by >= horizon_y { break }
+                let frac = 1.0 - (by - top_y).to_f32() / std.f32.max(1.0, bh.to_f32())
+                let tip = if by < top_y + 3 { 1.45 } else { 0.45 + frac * 0.75 }
+                let roff = (by * w).to_u64()
+                let bx = bx0
+                loop {
+                    if bx > bx1 { break }
+                    let off = (roff + bx.to_u64()) * 4
+                    blood_visualizer.color.add_pixel(mut pixels, off, cr * tip, cg * tip, cb * tip)
+                    bx = bx + 1
+                }
+                by = by + 1
             }
 
-            // Beat edge vignette flash (crimson left/top, cyan right/bottom)
-            if flash > 0.02 {
-                let edge_x = std.f32.max(0.0, std.f32.max(0.14 - xf / wf, xf / wf - 0.86)) / 0.14
-                let edge_y = std.f32.max(0.0, std.f32.max(0.12 - v, v - 0.88)) / 0.12
-                let edge = std.f32.max(edge_x, edge_y) * flash
-                if edge > 0.01 {
-                    r = r + edge * (1.0 - side * 0.6) * 185.0
-                    g = g + edge * side * 165.0
-                    b = b + edge * (90.0 + side * 140.0)
+            // Reflection below horizon
+            let refl_h = bh / 2
+            let bot_y = if horizon_y + refl_h >= h { h - 1 } else { horizon_y + refl_h }
+            let ry = horizon_y + 1
+            loop {
+                if ry > bot_y { break }
+                let fade = (1.0 - (ry - horizon_y).to_f32() / std.f32.max(1.0, refl_h.to_f32())) * 0.42
+                let roff = (ry * w).to_u64()
+                let bx = bx0
+                loop {
+                    if bx > bx1 { break }
+                    let off = (roff + bx.to_u64()) * 4
+                    blood_visualizer.color.add_pixel(mut pixels, off, cr * fade, cg * fade, cb * fade)
+                    bx = bx + 1
+                }
+                ry = ry + 1
+            }
+        }
+
+        // 3. Central Neon Reactor: 4 Concentric Glowing HUD Rings (Crimson & Cyan)
+        let base_r = min_dim * (0.145 + pulse * 0.045)
+        let ring_count = state[PB + 6].to_u64()
+        if state[PB + 11].to_i32() == 0 {
+            if ring_count == 4 {
+                draw_neon_ring(mut pixels, w, h, cx, cy, base_r * 0.68, time_s * 1.4, 12, 0.72, 0.02, 1.35 + flash * 0.5, 3, style)
+                draw_neon_ring(mut pixels, w, h, cx, cy, base_r * 1.00, -time_s * 0.85, 24, 0.65, 0.96, 1.40 + mids * 0.4, 4, style)
+                draw_neon_ring(mut pixels, w, h, cx, cy, base_r * 1.34, time_s * 0.55, 8, 0.55, 0.45, 1.15 + highs * 0.5, 3, style)
+                draw_neon_ring(mut pixels, w, h, cx, cy, base_r * 1.66, -time_s * 0.35, 32, 0.40, 0.90, 0.95 + bass * 0.6, 2, style)
+            } else {
+                for ring in 0..ring_count {
+                    let f = ring.to_f32() / ring_count.to_f32()
+                    let direction: f32 = if ring % 2 == 0 { 1.0 } else { -1.0 }
+                    draw_neon_ring(mut pixels, w, h, cx, cy, base_r * (0.68 + f * 1.55), time_s * direction * (0.4 + f * 0.8), 12 + ring * 4, 0.76, f, 1.3 + flash * 0.4, 3, style)
                 }
             }
-
-            let off = (row_off + x.to_u64()) * 4
-            pixels[off] = blood_visualizer.color.clamp_u8(r)
-            pixels[off + 1] = blood_visualizer.color.clamp_u8(g)
-            pixels[off + 2] = blood_visualizer.color.clamp_u8(b)
-            pixels[off + 3] = 255
-            x = x + 1
+        } else {
+            blood_visualizer.scenes.draw_shapes(mut pixels, w, h, state, time_s, style)
         }
-        y = y + 1
-    }
 
-    // Horizon laser beam
-    let hz_col = blood_visualizer.params.palette(style, 0.88 - flash * 0.5, 1.1 + flash * 0.6)
-    let hy0 = if horizon_y - 2 < 0 { 0 } else { horizon_y - 2 }
-    let hy1 = if !grid_on { -1 } else if horizon_y + 2 >= h { h - 1 } else { horizon_y + 2 }
-    let hy = hy0
-    loop {
-        if hy > hy1 { break }
-        let dist = if hy >= horizon_y { hy - horizon_y } else { horizon_y - hy }
-        let k = 1.0 - dist.to_f32() * 0.35
-        let roff = (hy * w).to_u64()
-        for x in 0..w_u32.to_u64() {
-            let off = (roff + x) * 4
-            blood_visualizer.color.add_pixel(mut pixels, off, hz_col.r.to_f32() * k, hz_col.g.to_f32() * k, hz_col.b.to_f32() * k)
-        }
-        hy = hy + 1
-    }
-
-    // 2. Mirrored Horizon Spectrum Bars (64 bands across bottom-center)
-    let bar_area_w = wf * 0.86
-    let bar_left = (wf - bar_area_w) * 0.5
-    let bar_count = state[PB + 7].to_u64()
-    let bar_step = bar_area_w / bar_count.to_f32()
-    let bar_w = std.f32.max(2.0, bar_step * 0.68).to_i32()
-    let max_bar_h = hf * 0.27
-    for b in 0..bar_count {
-        let band_t = b.to_f32() / (bar_count - 1).to_f32()
-        let band_pos = band_t * 63.0
-        let band_i = std.f32.floor(band_pos).to_u64()
-        let band_j = if band_i < 63 { band_i + 1 } else { 63 }
-        let energy = if bar_count == 64 { state[OFF_BANDS + b] } else { std.f32.lerp(state[OFF_BANDS + band_i], state[OFF_BANDS + band_j], band_pos - band_i.to_f32()) }
-        let bh = (energy * max_bar_h * (0.85 + pulse * 0.28)).to_i32()
-        let bx0 = (bar_left + b.to_f32() * bar_step).to_i32()
-        let bx1 = if bx0 + bar_w >= w { w - 1 } else { bx0 + bar_w }
-        let hue_t = band_t
-        let col = blood_visualizer.params.palette(style, hue_t, 0.95 + energy * 0.65)
-        let cr = col.r.to_f32()
-        let cg = col.g.to_f32()
-        let cb = col.b.to_f32()
-
-        // Rising bar above horizon
-        let top_y = if horizon_y - bh < 0 { 0 } else { horizon_y - bh }
-        let by = top_y
-        loop {
-            if by >= horizon_y { break }
-            let frac = 1.0 - (by - top_y).to_f32() / std.f32.max(1.0, bh.to_f32())
-            let tip = if by < top_y + 3 { 1.45 } else { 0.45 + frac * 0.75 }
-            let roff = (by * w).to_u64()
-            let bx = bx0
-            loop {
-                if bx > bx1 { break }
-                let off = (roff + bx.to_u64()) * 4
-                blood_visualizer.color.add_pixel(mut pixels, off, cr * tip, cg * tip, cb * tip)
-                bx = bx + 1
+        // 4. Radial Circular Spectrum Spikes around the Reactor Core
+        if state[PB + 11].to_i32() == 0 {
+            for b in 0..64u64 {
+                let energy = state[OFF_BANDS + b]
+                let ang = (b.to_f32() / 64.0) * std.f32.TAU - std.f32.HALF_PI + time_s * 0.22
+                let (sa, ca) = std.f32.sin_cos(ang)
+                let r0 = base_r * 1.06
+                let spike_len = min_dim * (0.03 + energy * 0.16 * (1.0 + pulse * 0.35))
+                let col = blood_visualizer.params.palette(style, b.to_f32() / 63.0, 1.1 + energy * 0.65)
+                let steps: u64 = 18
+                for s in 0..steps {
+                    let frac = s.to_f32() / (steps - 1).to_f32()
+                    let rr = r0 + spike_len * frac
+                    let px = (cx + ca * rr).to_i32()
+                    let py = (cy + sa * rr).to_i32()
+                    let glow = 0.55 + frac * 0.7
+                    draw_glow_dot(mut pixels, w, h, px, py, 3, col.r.to_f32() * glow, col.g.to_f32() * glow, col.b.to_f32() * glow)
+                }
             }
-            by = by + 1
         }
 
-        // Reflection below horizon
-        let refl_h = bh / 2
-        let bot_y = if horizon_y + refl_h >= h { h - 1 } else { horizon_y + refl_h }
-        let ry = horizon_y + 1
-        loop {
-            if ry > bot_y { break }
-            let fade = (1.0 - (ry - horizon_y).to_f32() / std.f32.max(1.0, refl_h.to_f32())) * 0.42
-            let roff = (ry * w).to_u64()
-            let bx = bx0
-            loop {
-                if bx > bx1 { break }
-                let off = (roff + bx.to_u64()) * 4
-                blood_visualizer.color.add_pixel(mut pixels, off, cr * fade, cg * fade, cb * fade)
-                bx = bx + 1
+        // 5. Live Oscilloscope Laser Ribbon (time-domain PCM waveform)
+        let slen = samples.len()
+        if slen >= 256 {
+            let wave_steps: u64 = 384
+            let wave_amp = min_dim * (0.11 + pulse * 0.05)
+            for i in 0..wave_steps {
+                let u = i.to_f32() / (wave_steps - 1).to_f32()
+                let si = (i * (slen / wave_steps)) % slen
+                let sample = std.f32.clamp(samples[si], -1.0, 1.0)
+                let px = (wf * (0.08 + u * 0.84)).to_i32()
+                let py = (cy + sample * wave_amp).to_i32()
+                let col = blood_visualizer.params.palette(style, 1.0 - u * 0.85, 1.25 + flash * 0.45)
+                draw_glow_dot(mut pixels, w, h, px, py, 3, col.r.to_f32() * 0.75, col.g.to_f32() * 0.75, col.b.to_f32() * 0.75)
+                draw_glow_dot(mut pixels, w, h, px, py, 1, 255.0, 255.0, 255.0)
             }
-            ry = ry + 1
+        }
+
+        // 6. Beat Shockwave Rings
+        for r in 0..RING_COUNT {
+            let base = OFF_RINGS + r * 4
+            let life = state[base + 1]
+            if life > 0.01 {
+                let rad = state[base] * min_dim * 0.95
+                let hue_t = state[base + 2]
+                let strength = state[base + 3] * life
+                draw_neon_ring(mut pixels, w, h, cx, cy, rad, 0.0, 1, 1.0, hue_t, strength * 1.45, 4, style)
+            }
+        }
+
+        // 7. 96 Reactive Neon Particles
+        for p in 0..state[PB + 5].to_u64() {
+            let pb = OFF_PARTICLES + p * 6
+            let life = state[pb + 4]
+            if life > 0.02 {
+                let px = (cx + state[pb] * min_dim * 0.72).to_i32()
+                let py = (cy + state[pb + 1] * min_dim * 0.72).to_i32()
+                let hue_t = state[pb + 5]
+                let col = blood_visualizer.params.palette(style, hue_t, 1.15 + flash * 0.5)
+                let k = life * (0.75 + pulse * 0.4)
+                draw_glow_dot(mut pixels, w, h, px, py, 5, col.r.to_f32() * k, col.g.to_f32() * k, col.b.to_f32() * k)
+                draw_glow_dot(mut pixels, w, h, px, py, 2, 255.0 * k, 255.0 * k, 255.0 * k)
+            }
+        }
+
+        if scene == 2 {
+            blood_visualizer.scenes.particles(mut pixels, w, h, mut state, dt_s, beat_flag, style)
         }
     }
-
-    // 3. Central Neon Reactor: 4 Concentric Glowing HUD Rings (Crimson & Cyan)
-    let base_r = min_dim * (0.145 + pulse * 0.045)
-    let ring_count = state[PB + 6].to_u64()
-    if ring_count == 4 {
-        draw_neon_ring(mut pixels, w, h, cx, cy, base_r * 0.68, time_s * 1.4, 12, 0.72, 0.02, 1.35 + flash * 0.5, 3, style)
-        draw_neon_ring(mut pixels, w, h, cx, cy, base_r * 1.00, -time_s * 0.85, 24, 0.65, 0.96, 1.40 + mids * 0.4, 4, style)
-        draw_neon_ring(mut pixels, w, h, cx, cy, base_r * 1.34, time_s * 0.55, 8, 0.55, 0.45, 1.15 + highs * 0.5, 3, style)
-        draw_neon_ring(mut pixels, w, h, cx, cy, base_r * 1.66, -time_s * 0.35, 32, 0.40, 0.90, 0.95 + bass * 0.6, 2, style)
-    } else {
-        for ring in 0..ring_count {
-            let f = ring.to_f32() / ring_count.to_f32()
-            let direction: f32 = if ring % 2 == 0 { 1.0 } else { -1.0 }
-            draw_neon_ring(mut pixels, w, h, cx, cy, base_r * (0.68 + f * 1.55), time_s * direction * (0.4 + f * 0.8), 12 + ring * 4, 0.76, f, 1.3 + flash * 0.4, 3, style)
-        }
-    }
-
-    // 4. Radial Circular Spectrum Spikes around the Reactor Core
-    for b in 0..64u64 {
-        let energy = state[OFF_BANDS + b]
-        let ang = (b.to_f32() / 64.0) * std.f32.TAU - std.f32.HALF_PI + time_s * 0.22
-        let (sa, ca) = std.f32.sin_cos(ang)
-        let r0 = base_r * 1.06
-        let spike_len = min_dim * (0.03 + energy * 0.16 * (1.0 + pulse * 0.35))
-        let col = blood_visualizer.params.palette(style, b.to_f32() / 63.0, 1.1 + energy * 0.65)
-        let steps: u64 = 18
-        for s in 0..steps {
-            let frac = s.to_f32() / (steps - 1).to_f32()
-            let rr = r0 + spike_len * frac
-            let px = (cx + ca * rr).to_i32()
-            let py = (cy + sa * rr).to_i32()
-            let glow = 0.55 + frac * 0.7
-            draw_glow_dot(mut pixels, w, h, px, py, 3, col.r.to_f32() * glow, col.g.to_f32() * glow, col.b.to_f32() * glow)
-        }
-    }
-
-    // 5. Live Oscilloscope Laser Ribbon (time-domain PCM waveform)
-    let slen = samples.len()
-    if slen >= 256 {
-        let wave_steps: u64 = 384
-        let wave_amp = min_dim * (0.11 + pulse * 0.05)
-        for i in 0..wave_steps {
-            let u = i.to_f32() / (wave_steps - 1).to_f32()
-            let si = (i * (slen / wave_steps)) % slen
-            let sample = std.f32.clamp(samples[si], -1.0, 1.0)
-            let px = (wf * (0.08 + u * 0.84)).to_i32()
-            let py = (cy + sample * wave_amp).to_i32()
-            let col = blood_visualizer.params.palette(style, 1.0 - u * 0.85, 1.25 + flash * 0.45)
-            draw_glow_dot(mut pixels, w, h, px, py, 3, col.r.to_f32() * 0.75, col.g.to_f32() * 0.75, col.b.to_f32() * 0.75)
-            draw_glow_dot(mut pixels, w, h, px, py, 1, 255.0, 255.0, 255.0)
-        }
-    }
-
-    // 6. Beat Shockwave Rings
-    for r in 0..RING_COUNT {
-        let base = OFF_RINGS + r * 4
-        let life = state[base + 1]
-        if life > 0.01 {
-            let rad = state[base] * min_dim * 0.95
-            let hue_t = state[base + 2]
-            let strength = state[base + 3] * life
-            draw_neon_ring(mut pixels, w, h, cx, cy, rad, 0.0, 1, 1.0, hue_t, strength * 1.45, 4, style)
-        }
-    }
-
-    // 7. 96 Reactive Neon Particles
-    for p in 0..state[PB + 5].to_u64() {
-        let pb = OFF_PARTICLES + p * 6
-        let life = state[pb + 4]
-        if life > 0.02 {
-            let px = (cx + state[pb] * min_dim * 0.72).to_i32()
-            let py = (cy + state[pb + 1] * min_dim * 0.72).to_i32()
-            let hue_t = state[pb + 5]
-            let col = blood_visualizer.params.palette(style, hue_t, 1.15 + flash * 0.5)
-            let k = life * (0.75 + pulse * 0.4)
-            draw_glow_dot(mut pixels, w, h, px, py, 5, col.r.to_f32() * k, col.g.to_f32() * k, col.b.to_f32() * k)
-            draw_glow_dot(mut pixels, w, h, px, py, 2, 255.0 * k, 255.0 * k, 255.0 * k)
-        }
-    }
-
     // 8. Optional Kinetic Neon Title Overlay (rendered directly in Blood!)
     let title_mode = state[OFF_TITLE_MODE].to_i32()
     if title_mode == 1 {
