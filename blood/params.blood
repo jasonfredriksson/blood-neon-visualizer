@@ -1,0 +1,228 @@
+namespace blood_visualizer.params
+
+pub const PARAM_BASE: u64 = 3344
+pub const PARAM_COUNT: u64 = 10
+
+pub fn param_index(id: u64) -> u64 {
+    if id == 9 { return 2742 }
+    PARAM_BASE + id
+}
+
+pub fn param_min(id: u64) -> f32 {
+    if id == 0 { return 0.25 }
+    if id == 1 { return 0.5 }
+    if id == 2 { return 0.2 }
+    if id == 3 { return 0.0 }
+    if id == 4 { return 0.0 }
+    if id == 5 { return 0.0 }
+    if id == 6 { return 0.0 }
+    if id == 7 { return 8.0 }
+    if id == 8 { return 0.0 }
+    if id == 9 { return 0.0 }
+    return 0.0
+}
+
+pub fn param_max(id: u64) -> f32 {
+    if id == 0 { return 3.0 }
+    if id == 1 { return 2.0 }
+    if id == 2 { return 2.0 }
+    if id == 3 { return 4.0 }
+    if id == 4 { return 3.0 }
+    if id == 5 { return 96.0 }
+    if id == 6 { return 8.0 }
+    if id == 7 { return 128.0 }
+    if id == 8 { return 1.0 }
+    if id == 9 { return 2.0 }
+    return 0.0
+}
+
+pub fn param_default(id: u64) -> f32 {
+    if id == 0 { return 1.0 }
+    if id == 1 { return 1.0 }
+    if id == 2 { return 1.0 }
+    if id == 3 { return 0.0 }
+    if id == 4 { return 1.0 }
+    if id == 5 { return 96.0 }
+    if id == 6 { return 4.0 }
+    if id == 7 { return 64.0 }
+    if id == 8 { return 1.0 }
+    if id == 9 { return 0.0 }
+    return 0.0
+}
+
+/// Validate a parameter. NaN falls back to its default; infinities and out-of-range values clamp.
+pub fn sanitize(id: u64, value: f32) -> f32 {
+    if id >= PARAM_COUNT { return 0.0 }
+    if std.f32.is_nan(value) { return param_default(id) }
+    let lo = param_min(id)
+    let hi = param_max(id)
+    let bounded = std.f32.clamp(value, lo, hi)
+    if id == 3 || id == 5 || id == 6 || id == 7 || id == 8 || id == 9 { return std.f32.round(bounded) }
+    return bounded
+}
+
+pub fn reset(mut state: [f32]) {
+    if state.len() < 3392 { return }
+    for id in 0..PARAM_COUNT {
+        state[param_index(id)] = param_default(id)
+    }
+}
+
+/// Set one parameter and return its stored, clamped value. Unknown IDs return NaN.
+pub fn set(mut state: [f32], id: u32, value: f32) -> f32 {
+    let key = id.to_u64()
+    if state.len() < 3392 || key >= PARAM_COUNT { return std.f32.NAN }
+    let clean = sanitize(key, value)
+    state[param_index(key)] = clean
+    return clean
+}
+
+pub fn get(state: [f32], id: u32) -> f32 {
+    let key = id.to_u64()
+    if state.len() < 3392 || key >= PARAM_COUNT { return std.f32.NAN }
+    return state[param_index(key)]
+}
+
+/// Apply a complete parameter buffer atomically; each value is validated.
+pub fn apply(mut state: [f32], values: [f32]) -> u32 {
+    if state.len() < 3392 || values.len() != PARAM_COUNT { return 0 }
+    for id in 0..PARAM_COUNT {
+        state[param_index(id)] = sanitize(id, values[id])
+    }
+    return 1
+}
+
+@derive(Copy)
+pub struct Style {
+    pub custom: bool,
+    pub glow: f32,
+    pub ar: f32,
+    pub ag: f32,
+    pub ab: f32,
+    pub br: f32,
+    pub bg: f32,
+    pub bb: f32,
+    pub cr: f32,
+    pub cg: f32,
+    pub cb: f32,
+}
+
+pub fn channel(value: f32, divisor: f32) -> f32 {
+    return std.f32.fract(std.f32.floor(value / divisor) / 256.0) * 256.0
+}
+
+pub fn make_style(custom: bool, glow: f32, a: f32, b: f32, c: f32) -> Style {
+    return Style {
+        custom: custom,
+        glow: glow,
+        ar: channel(a, 65536.0),
+        ag: channel(a, 256.0),
+        ab: channel(a, 1.0),
+        br: channel(b, 65536.0),
+        bg: channel(b, 256.0),
+        bb: channel(b, 1.0),
+        cr: channel(c, 65536.0),
+        cg: channel(c, 256.0),
+        cb: channel(c, 1.0),
+    }
+}
+
+pub fn style(state: [f32]) -> Style {
+    let p = state[PARAM_BASE + 3].to_u64()
+    let glow = state[PARAM_BASE + 2]
+    if p == 1 { return make_style(true, glow, 10944256.0, 16711910.0, 65510.0) }
+    if p == 2 { return make_style(true, glow, 10289407.0, 16770560.0, 16711850.0) }
+    if p == 3 { return make_style(true, glow, 16732160.0, 26367.0, 16711884.0) }
+    if p == 4 { return make_style(true, glow, 65382.0, 2647295.0, 62975.0) }
+    return make_style(false, glow, 16711740.0, 62975.0, 16716980.0)
+}
+
+pub fn palette(s: Style, t: f32, intensity: f32) -> blood_visualizer.color.Rgba {
+    if !s.custom && s.glow == 1.0 {
+        return blood_visualizer.color.neon_palette(t, intensity)
+    }
+    let u = std.f32.clamp(t, 0.0, 1.0)
+    let g = s.glow
+    if !s.custom {
+        let base = blood_visualizer.color.neon_palette(u, intensity)
+        return blood_visualizer.color.Rgba {
+            r: blood_visualizer.color.clamp_u8(base.r.to_f32() * g),
+            g: blood_visualizer.color.clamp_u8(base.g.to_f32() * g),
+            b: blood_visualizer.color.clamp_u8(base.b.to_f32() * g),
+            a: 255,
+        }
+    }
+    let r: f32 = 0.0
+    let gr: f32 = 0.0
+    let b: f32 = 0.0
+    if u < 0.5 {
+        let v = u * 2.0
+        r = std.f32.lerp(s.ar, s.cr, v)
+        gr = std.f32.lerp(s.ag, s.cg, v)
+        b = std.f32.lerp(s.ab, s.cb, v)
+    } else {
+        let v = (u - 0.5) * 2.0
+        r = std.f32.lerp(s.cr, s.br, v)
+        gr = std.f32.lerp(s.cg, s.bg, v)
+        b = std.f32.lerp(s.cb, s.bb, v)
+    }
+    let k = std.f32.clamp(intensity, 0.0, 2.0)
+    let m = std.f32.min(k, 1.0)
+    let hot = std.f32.max(0.0, k - 1.0) * 100.0
+    return blood_visualizer.color.Rgba {
+        r: blood_visualizer.color.clamp_u8((r * m + hot) * g),
+        g: blood_visualizer.color.clamp_u8((gr * m + hot) * g),
+        b: blood_visualizer.color.clamp_u8((b * m + hot) * g),
+        a: 255,
+    }
+}
+
+test "parameter setters clamp every control" {
+    let state = Vec<f32>.with_capacity(3392)
+    for _ in 0..3392u64 { state.push(0.0) }
+    reset(mut state[0..3392])
+    for id in 0..PARAM_COUNT {
+        assert get(state.view_of(), id.to_u32()) == param_default(id)
+        assert set(mut state[0..3392], id.to_u32(), -100.0) == param_min(id)
+        assert set(mut state[0..3392], id.to_u32(), 20000000.0) == param_max(id)
+        assert set(mut state[0..3392], id.to_u32(), std.f32.NAN) == param_default(id)
+        assert set(mut state[0..3392], id.to_u32(), std.f32.INFINITY) == param_max(id)
+        assert set(mut state[0..3392], id.to_u32(), -std.f32.INFINITY) == param_min(id)
+    }
+}
+
+test "parameter buffer rejects wrong sizes and rounds discrete controls" {
+    let state = Vec<f32>.with_capacity(3392)
+    for _ in 0..3392u64 { state.push(0.0) }
+    reset(mut state[0..3392])
+    let values = Vec<f32>.with_capacity(PARAM_COUNT)
+    for id in 0..PARAM_COUNT { values.push(param_default(id)) }
+    values[6] = 2.6
+    values[0] = 99.0
+    assert apply(mut state[0..3392], values.view_of()) == 1
+    assert get(state.view_of(), 6) == 3.0
+    assert get(state.view_of(), 0) == 3.0
+    assert apply(mut state[0..3392], values[0..2]) == 0
+    assert get(state.view_of(), 0) == 3.0
+    assert std.f32.is_nan(set(mut state[0..3392], 999, 1.0))
+    assert std.f32.is_nan(set(mut state[0..10], 0, 1.0))
+    reset(mut state[0..3392])
+    assert get(state.view_of(), 0) == 1.0
+}
+
+test "preset palettes produce distinct saturated colors" {
+    let state = Vec<f32>.with_capacity(3392)
+    for _ in 0..3392u64 { state.push(0.0) }
+    reset(mut state[0..3392])
+    let original = palette(style(state.view_of()), 0.0, 1.0)
+    assert original.r == 255
+    let _ = set(mut state[0..3392], 3, 1.0)
+    let lime = palette(style(state.view_of()), 0.0, 1.0)
+    assert lime.r == 166
+    assert lime.g == 255
+    assert lime.b == 0
+    let magenta = palette(style(state.view_of()), 1.0, 1.0)
+    assert magenta.r == 255
+    assert magenta.g == 0
+    assert magenta.b == 230
+}

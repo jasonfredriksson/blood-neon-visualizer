@@ -2,6 +2,8 @@
 
 Both engines implement the **exact same** 1024-point radix-2 Cooley-Tukey FFT, 64-band logarithmic spectrum mapper, spectral-flux + rolling-bass beat detector, neon airbrush palette, and 960×540 pixel-buffer renderer. Both expose the **exact same freestanding WASM32 ABI** (`state_len`, `init_state`, `analyze_audio`, `render_frame`, `blood_alloc`, `blood_free`) and pass the **exact same 7 unit tests**.
 
+The measurements below are from the initial 0.1.0 release. Both engines subsequently gained the same live parameter API; see [controls](controls.md).
+
 ## Environment
 - **Host:** Linux x86-64 (Debian 13, Clang 19 + `wasm-ld` 19)
 - **Blood:** `blood 0.0.28` (`blood build --target wasm32 --emit cdylib --release`, SIMD128 on by default)

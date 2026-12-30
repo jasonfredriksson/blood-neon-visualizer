@@ -23,6 +23,21 @@ pub fn update_beat(
     cooldown: f32,
     dt_s: f32,
 ) -> (BeatMetrics, usize, f32) {
+    update_beat_threshold(bands, prev_bands, history, history_idx, prev_flash, prev_pulse, cooldown, dt_s, 1.0)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn update_beat_threshold(
+    bands: &[f32],
+    prev_bands: &mut [f32],
+    history: &mut [f32],
+    history_idx: usize,
+    prev_flash: f32,
+    prev_pulse: f32,
+    cooldown: f32,
+    dt_s: f32,
+    threshold_scale: f32,
+) -> (BeatMetrics, usize, f32) {
     let sub_bass: f32 = bands[0..6].iter().sum::<f32>() / 6.0;
     let bass: f32 = bands[0..14].iter().sum::<f32>() / 14.0;
     let mids: f32 = bands[14..38].iter().sum::<f32>() / 24.0;
@@ -46,10 +61,10 @@ pub fn update_beat(
     let next_idx = (idx + 1) % HISTORY_LEN;
 
     let next_cd = (cooldown - dt_s).max(0.0);
-    let threshold = (avg_energy * 1.28).max(0.16);
+    let threshold = (avg_energy * 1.28).max(0.16) * threshold_scale;
     let triggered = next_cd <= 0.0
         && ((combined_bass > threshold && flux > 0.045)
-            || (combined_bass > avg_energy * 1.48 && combined_bass > 0.22));
+            || (combined_bass > avg_energy * 1.48 * threshold_scale && combined_bass > 0.22 * threshold_scale));
 
     let final_cd = if triggered { 0.20 } else { next_cd };
     let flash_decay = (-dt_s * 6.5).exp();

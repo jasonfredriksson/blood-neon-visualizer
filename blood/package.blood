@@ -6,6 +6,9 @@ Package {
             "analyze_audio",
             "render_frame",
             "state_len",
+            "set_param",
+            "get_param",
+            "set_params",
         ],
     },
 }

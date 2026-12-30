@@ -4,3 +4,4 @@ rust/target/
 playwright-report/
 test-results/
 .DS_Store
+.healing-data/

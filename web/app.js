@@ -1,3 +1,5 @@
+import { ControlsPanel } from "./controls.js";
+
 // Thin BLOOM-style host: copies raw 1024-sample PCM into WASM linear memory,
 // calls render_frame (all FFT, beat detection, particles, rings, and neon rendering happen in Blood/Rust WASM),
 // and blits the resulting RGBA pixel buffer directly to <canvas>.
@@ -28,7 +30,6 @@ canvas.height = H;
 
 const FFT_SIZE = 1024;
 const OFF_BEAT_COUNT = 2735;
-const OFF_TITLE_MODE = 2742;
 
 let audioCtx = null;
 let analyser = null;
@@ -39,8 +40,11 @@ let pcmScratch = new Float32Array(FFT_SIZE);
 let activeEngineName = params.get("engine") === "rust" ? "rust" : "blood";
 let engine = null;
 let imageData = ctx.createImageData(W, H);
-let titleMode = Number(params.get("title")) || 0;
-titleSelect.value = String(titleMode);
+const controls = new ControlsPanel(() => {
+  titleSelect.value = String(controls.values.title);
+  if (engine) controls.applyTo(engine.exports, engine.statePtr, engine.stateLen);
+});
+titleSelect.value = String(controls.values.title);
 
 const ENGINES = {
   blood: { label: "Blood 0.0.28", url: "./blood_visualizer.wasm" },
@@ -62,6 +66,7 @@ async function loadEngine(kind) {
   const statePtr = e.blood_alloc(stateLen * 4, 16) >>> 0;
   e.init_state(statePtr, stateLen);
 
+  controls.applyTo(e, statePtr, stateLen);
   activeEngineName = kind;
   engine = { kind, label: meta.label, exports: e, stateLen, samplesPtr, pixelsPtr, statePtr, byteLength: bytes.byteLength };
   hudEngine.textContent = meta.label;
@@ -120,9 +125,7 @@ async function togglePlay() {
 btnPlay.addEventListener("click", togglePlay);
 btnBlood.addEventListener("click", () => loadEngine("blood"));
 btnRust.addEventListener("click", () => loadEngine("rust"));
-titleSelect.addEventListener("change", () => {
-  titleMode = Number(titleSelect.value) || 0;
-});
+titleSelect.addEventListener("change", () => controls.set("title", titleSelect.value));
 fileInput.addEventListener("change", (ev) => {
   const file = ev.target.files && ev.target.files[0];
   if (!file) return;
@@ -149,8 +152,6 @@ function tick(now) {
 
     const e = engine.exports;
     new Float32Array(e.memory.buffer, engine.samplesPtr, FFT_SIZE).set(pcmScratch);
-    const stateView = new Float32Array(e.memory.buffer, engine.statePtr, engine.stateLen);
-    stateView[OFF_TITLE_MODE] = titleMode;
 
     const r0 = performance.now();
     e.render_frame(
@@ -188,6 +189,11 @@ function tick(now) {
 
   requestAnimationFrame(tick);
 }
+
+window.__visualizerGetParam = (id) => {
+  if (!engine) return null;
+  return engine.exports.get_param(engine.statePtr, engine.stateLen, id);
+};
 
 await loadEngine(activeEngineName);
 requestAnimationFrame(tick);

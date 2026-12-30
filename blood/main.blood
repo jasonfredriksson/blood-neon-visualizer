@@ -27,3 +27,18 @@ pub fn render_frame(
 ) -> u32 {
     blood_visualizer.render.render_rgba(samples, mut pixels, mut state, width, height, time_s, dt_s)
 }
+
+@export("set_param")
+pub fn set_param(mut state: [f32], id: u32, value: f32) -> f32 {
+    blood_visualizer.params.set(mut state, id, value)
+}
+
+@export("get_param")
+pub fn get_param(state: [f32], id: u32) -> f32 {
+    blood_visualizer.params.get(state, id)
+}
+
+@export("set_params")
+pub fn set_params(mut state: [f32], values: [f32]) -> u32 {
+    blood_visualizer.params.apply(mut state, values)
+}

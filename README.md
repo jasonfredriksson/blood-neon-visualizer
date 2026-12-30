@@ -12,7 +12,12 @@ Built for the **Jason Automates** YouTube channel and driven by Jason Fredriksso
   - **Adaptive beat detector** using half-wave spectral flux + 43-frame rolling bass average
   - **Neon airbrush renderer**: perspective cyber-horizon grid, 4 concentric glowing crimson/cyan HUD rings, radial circular spectrum + mirrored horizon bars with floor reflections, white-hot oscilloscope laser ribbon, expanding beat shockwaves, 96 reactive particles, and kinetic neon title cards rendered directly in Blood.
 
-## Rust vs Blood (WASM32) Highlights
+## Live controls
+Use **Show controls** to adjust audio response, neon palettes, glow, motion, particles, rings, spectrum bars, grid and title cards. Settings are saved in the URL so presets can be shared. **Reset** and **Randomize** are also available. See [live controls](docs/controls.md).
+
+[Live demo](https://jasonautomates.com/apps/blood-visualizer/)
+
+## Rust vs Blood — initial benchmark (WASM32) Highlights
 See full methodology and honest pain points in [`docs/rust-vs-blood.md`](docs/rust-vs-blood.md).
 
 | Metric | Blood 0.0.28 | Rust 1.85.1 |

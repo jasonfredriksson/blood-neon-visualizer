@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Blood Neon Music Visualizer — Last Tango | Jason Automates</title>
   <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./controls.css" />
 </head>
 <body>
   <main class="stage" data-testid="visualizer-stage">
@@ -55,6 +56,7 @@
       </div>
 
       <div class="control-group">
+        <button id="btn-controls" type="button" class="btn btn-chip" data-testid="btn-controls" aria-expanded="false" aria-controls="controls-panel">Show controls</button>
         <label class="select-wrap">
           <span>Title Card</span>
           <select id="title-mode" data-testid="select-title-mode">
@@ -65,6 +67,20 @@
         </label>
       </div>
     </footer>
+
+    <aside id="controls-panel" class="controls-panel" aria-labelledby="controls-heading" data-testid="controls-panel" hidden>
+      <div class="controls-header">
+        <h2 id="controls-heading">LIVE CONTROLS</h2>
+        <button id="controls-close" type="button" class="btn btn-small" aria-label="Close controls" data-testid="controls-close">✕</button>
+      </div>
+      <div id="controls-body" class="controls-body" data-testid="controls-body"></div>
+      <div class="controls-actions">
+        <button id="controls-reset" type="button" class="btn" data-testid="controls-reset" title="Restore all default settings">Reset</button>
+        <button id="controls-randomize" type="button" class="btn btn-primary" data-testid="controls-randomize" title="Create a random neon preset">Randomize</button>
+        <button id="controls-copy" type="button" class="btn" data-testid="controls-copy" title="Copy a link to the current preset">Copy link</button>
+      </div>
+      <p id="controls-status" class="controls-status" role="status" aria-live="polite" data-testid="controls-status">Changes are saved automatically in the page link.</p>
+    </aside>
   </main>
 
   <audio id="audio" src="./audio/last-tango.mp3" crossorigin="anonymous" preload="auto" loop></audio>

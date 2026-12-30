@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.0] - 2026-12-30
+### Added
+- Collapsible, keyboard-accessible live control panel with validated inputs, five neon palettes, shareable URL presets, reset and randomize.
+- Matching Blood and Rust WASM parameter setters.
+
 ## [0.1.0] - 2026-12-30
 ### Added
 - Pure-Blood (`0.0.28`) 1024-point radix-2 FFT, 64-band log spectrum mapper, spectral-flux beat detector, and bold crimson/cyan neon airbrush pixel-buffer renderer compiled to `wasm32-unknown-unknown` (44.6 KB raw, 0 `unsafe`).
