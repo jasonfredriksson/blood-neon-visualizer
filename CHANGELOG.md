@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.0] - 2026-12-30
+### Added
+- Custom color pickers with hex validation, six shape modes, and Classic, Particles and Hybrid scenes.
+- Fixed-pool particle system in Blood and Rust with beat bursts, drop explosions, curl-noise flow and trails.
+
 ## [0.2.0] - 2026-12-30
 ### Added
 - Collapsible, keyboard-accessible live control panel with validated inputs, five neon palettes, shareable URL presets, reset and randomize.

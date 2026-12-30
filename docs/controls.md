@@ -17,12 +17,33 @@ The UI, URL parser and both WASM engines validate values. Numeric values outside
 | 0 | `bass` | Bass sensitivity | 0.25–3 | 1 |
 | 1 | `threshold` | Beat threshold | 0.5–2 | 1 |
 | 2 | `glow` | Glow intensity | 0.2–2 | 1 |
-| 3 | `palette` | Color palette | 0 = Crimson & Cyan<br>1 = Toxic Lime & Magenta<br>2 = Electric Violet & Solar Yellow<br>3 = Neon Orange & Electric Blue<br>4 = Laser Green & Cobalt | 0 |
+| 3 | `palette` | Color palette | 0 = Crimson & Cyan<br>1 = Toxic Lime & Magenta<br>2 = Electric Violet & Solar Yellow<br>3 = Neon Orange & Electric Blue<br>4 = Laser Green & Cobalt<br>5 = Custom colors | 0 |
 | 4 | `motion` | Motion speed | 0–3 | 1 |
-| 5 | `particles` | Particle count | 0–96 | 96 |
+| 5 | `particles` | Classic particle count | 0–96 | 96 |
 | 6 | `rings` | Ring count | 0–8 | 4 |
 | 7 | `bars` | Spectrum bar count | 8–128 | 64 |
-| 8 | `grid` | Perspective grid | 0 or 1 | 1 |
+| 8 | `grid` | Perspective grid | 0–1 | 1 |
 | 9 | `title` | Title card | 0 = Off<br>1 = Jason Automates / Built in Blood or Rust<br>2 = Last Tango / WASM | 0 |
+| 10 | `scene` | Scene | 0 = Classic<br>1 = Particles<br>2 = Hybrid | 0 |
+| 11 | `shape` | Shape | 0 = Rings<br>1 = Polygon<br>2 = Star<br>3 = Spiral<br>4 = Tunnel / wormhole<br>5 = Waveform ribbon | 0 |
+| 12 | `sides` | Polygon sides | 3–12 | 5 |
+| 13 | `c1` | Primary color | Six-digit hex | #ff003c |
+| 14 | `c2` | Secondary color | Six-digit hex | #00f5ff |
+| 15 | `c3` | Accent glow | Six-digit hex | #ff14b4 |
+| 16 | `pcount` | Particle system count | 0–2000 | 1200 |
+| 17 | `psize` | Particle size | 0.5–3 | 1 |
+| 18 | `ptrail` | Trail length | 0–1 | 0.6 |
+| 19 | `pspeed` | Particle speed | 0.1–3 | 1 |
+| 20 | `pattract` | Attraction / gravity | -1–3 | 1 |
 
-Example: https://jasonautomates.com/apps/blood-visualizer/?bass=1.6&glow=1.3&palette=1&rings=6&bars=48
+## Scenes, shapes and colors
+
+- **Classic** (scene=0): the original neon HUD.
+- **Particles** (scene=1): a dedicated particle scene.
+- **Hybrid** (scene=2): the particle system layered over the HUD.
+- Shapes: rings, polygon (3–12 sides), star, spiral, tunnel/wormhole, and waveform ribbon.
+- Color pickers accept six-digit hexadecimal colors and switch the palette to **Custom colors**.
+
+Both engines store a fixed pool of 2,000 particles in the WASM state. Particles spring toward the selected shape, burst on beats, swirl through a bass-driven curl-noise field, and scatter when a sudden increase in bass marks a drop. Trails follow each particle's velocity. The particle sliders apply to Particles and Hybrid; the classic particle count applies to the original sparks.
+
+Example: https://jasonautomates.com/apps/blood-visualizer/?scene=1&shape=2&palette=1&pcount=1600&ptrail=0.8

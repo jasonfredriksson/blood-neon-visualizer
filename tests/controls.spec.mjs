@@ -3,7 +3,7 @@ import { ControlsPage } from "./pages/ControlsPage.mjs";
 import { PARAMS, defaults, display } from "../web/params.js";
 
 const index = (key) => PARAMS.findIndex(p => p.key === key);
-const numericDefaults = () => PARAMS.map(p => p.def);
+const numericDefaults = () => PARAMS.map(p => Math.fround(p.def));
 
 function urlValues(url) {
   const q = new URL(url).searchParams;

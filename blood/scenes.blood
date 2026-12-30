@@ -1,0 +1,470 @@
+namespace blood_visualizer.scenes
+
+pub const PB: u64 = 3344
+pub const POOL: u64 = 3392
+pub const MAX_PARTICLES: u64 = 2000
+pub const STRIDE: u64 = 6
+pub const S_INIT: u64 = 3380
+pub const S_SLOW: u64 = 3381
+pub const S_DROP: u64 = 3382
+pub const S_COOLDOWN: u64 = 3383
+pub const S_TIME: u64 = 3384
+pub const S_DROPS: u64 = 3385
+
+pub fn unit(i: u64, salt: f32) -> f32 {
+    return std.f32.fract((i.to_f32() + 0.5) * salt)
+}
+
+/// Point on the selected curve. u travels along the curve; layer selects its depth.
+pub fn shape_point(shape: i32, sides: f32, u: f32, layer: f32, t: f32, energy: f32) -> (f32, f32) {
+    let theta = u * std.f32.TAU - std.f32.HALF_PI
+    let (sn, cs) = std.f32.sin_cos(theta)
+    let x: f32 = cs
+    let y: f32 = sn
+    let scale = 0.48 + layer * 0.72
+    if shape == 1 {
+        let edge = std.f32.floor(u * sides)
+        let f = u * sides - edge
+        let a0 = edge / sides * std.f32.TAU - std.f32.HALF_PI
+        let a1 = (edge + 1.0) / sides * std.f32.TAU - std.f32.HALF_PI
+        let (s0, c0) = std.f32.sin_cos(a0)
+        let (s1, c1) = std.f32.sin_cos(a1)
+        x = std.f32.lerp(c0, c1, f)
+        y = std.f32.lerp(s0, s1, f)
+    } else if shape == 2 {
+        let edge = std.f32.floor(u * 10.0)
+        let f = u * 10.0 - edge
+        let a0 = edge / 10.0 * std.f32.TAU - std.f32.HALF_PI
+        let a1 = (edge + 1.0) / 10.0 * std.f32.TAU - std.f32.HALF_PI
+        let even = std.f32.rem_euclid(edge, 2.0) < 0.5
+        let r0 = if even { 1.0 } else { 0.43 }
+        let r1 = if even { 0.43 } else { 1.0 }
+        let (s0, c0) = std.f32.sin_cos(a0)
+        let (s1, c1) = std.f32.sin_cos(a1)
+        x = std.f32.lerp(c0 * r0, c1 * r1, f)
+        y = std.f32.lerp(s0 * r0, s1 * r1, f)
+    } else if shape == 3 {
+        let arm = std.f32.min(2.0, std.f32.floor(u * 3.0))
+        let v = std.f32.clamp(u * 3.0 - arm, 0.0, 1.0)
+        let a = arm * std.f32.TAU / 3.0 + v * std.f32.TAU * 0.85
+        let (sa, ca) = std.f32.sin_cos(a)
+        let rad = 0.06 + 0.94 * v
+        x = ca * rad
+        y = sa * rad
+    } else if shape == 4 {
+        let z = std.f32.rem_euclid(layer * 0.95 + t * 0.16, 1.0)
+        let rad = 0.05 + 1.45 * z * z
+        let twist = t * 0.4 + (1.0 - z) * 1.8
+        let (st, ct) = std.f32.sin_cos(twist)
+        x = (cs * ct - sn * st) * rad + std.f32.sin(t * 0.7 + z * 3.0) * (1.0 - z) * 0.18
+        y = (sn * ct + cs * st) * rad + std.f32.cos(t * 0.5 + z * 3.0) * (1.0 - z) * 0.12
+        return (x, y)
+    } else if shape == 5 {
+        let envelope = std.f32.sin(u * std.f32.PI)
+        let wave = std.f32.sin(u * std.f32.TAU * 1.5 - t * 2.2 + layer * 2.4)
+        let detail = std.f32.sin(u * std.f32.TAU * 4.0 + t * 1.3) * energy
+        x = (u * 2.0 - 1.0) * 1.45
+        y = envelope * (wave * (0.30 + energy * 0.38) + detail * 0.12 + (layer - 0.5) * 0.55)
+        return (x, y)
+    }
+    let direction = if std.f32.rem_euclid(std.f32.floor(layer * 4.0), 2.0) < 0.5 { 1.0 } else { -1.0 }
+    let rot = if shape == 3 { t * 0.45 } else { std.f32.sin(t * 0.55) * 0.35 * direction }
+    let (sr, cr) = std.f32.sin_cos(rot)
+    return ((x * cr - y * sr) * scale, (x * sr + y * cr) * scale)
+}
+
+fn dot(mut pixels: [u8], w: i32, h: i32, cx: i32, cy: i32, rad: i32, r: f32, g: f32, b: f32) {
+    if cx + rad < 0 || cy + rad < 0 || cx - rad >= w || cy - rad >= h { return }
+    let x0 = if cx - rad < 0 { 0 } else { cx - rad }
+    let x1 = if cx + rad >= w { w - 1 } else { cx + rad }
+    let y0 = if cy - rad < 0 { 0 } else { cy - rad }
+    let y1 = if cy + rad >= h { h - 1 } else { cy + rad }
+    let inv = 1.0 / ((rad * rad + 1).to_f32())
+    let y = y0
+    loop {
+        if y > y1 { break }
+        let dy = (y - cy).to_f32()
+        let row = (y * w).to_u64()
+        let x = x0
+        loop {
+            if x > x1 { break }
+            let dx = (x - cx).to_f32()
+            let falloff = 1.0 - (dx * dx + dy * dy) * inv
+            if falloff > 0.0 {
+                let k = falloff * falloff
+                blood_visualizer.color.add_pixel(mut pixels, (row + x.to_u64()) * 4, r * k, g * k, b * k)
+            }
+            x = x + 1
+        }
+        y = y + 1
+    }
+}
+
+pub fn background(mut pixels: [u8], w: i32, h: i32, state: [f32], t: f32, style: blood_visualizer.params.Style) {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let md = std.f32.min(wf, hf)
+    let cx = wf * 0.5
+    let cy = hf * 0.46
+    let bass = std.f32.clamp(state[2737], 0.0, 1.5)
+    let flash = state[2733]
+    let power = (0.045 + bass * 0.035 + flash * 0.035) * (0.45 + 0.55 * style.glow)
+    let drift = std.f32.sin(t * 0.3) * 0.08
+    for yy in 0..h.to_u64() {
+        let y = yy.to_i32()
+        let dy = (y.to_f32() - cy) / md
+        let row = yy * w.to_u64()
+        let x = 0
+        let dx0 = (0.0 - cx) / md
+        let side0 = std.f32.clamp(0.5 + dx0 + drift, 0.0, 1.0)
+        let n0 = power / (dx0 * dx0 + dy * dy + 0.07)
+        let r0 = 3.0 + n0 * std.f32.lerp(style.ar, style.br, side0)
+        let g0 = 2.0 + n0 * std.f32.lerp(style.ag, style.bg, side0)
+        let b0 = 12.0 + n0 * std.f32.lerp(style.ab, style.bb, side0)
+        loop {
+            if x >= w { break }
+            let end = if x + 8 < w { x + 8 } else { w }
+            let dx1 = (end.to_f32() - cx) / md
+            let side1 = std.f32.clamp(0.5 + dx1 + drift, 0.0, 1.0)
+            let n1 = power / (dx1 * dx1 + dy * dy + 0.07)
+            let r1 = 3.0 + n1 * std.f32.lerp(style.ar, style.br, side1)
+            let g1 = 2.0 + n1 * std.f32.lerp(style.ag, style.bg, side1)
+            let b1 = 12.0 + n1 * std.f32.lerp(style.ab, style.bb, side1)
+            let inv = 1.0 / ((end - x).to_f32())
+            let dr = (r1 - r0) * inv
+            let dg = (g1 - g0) * inv
+            let db = (b1 - b0) * inv
+            loop {
+                if x >= end { break }
+                let off = (row + x.to_u64()) * 4
+                pixels[off] = blood_visualizer.color.clamp_u8(r0)
+                pixels[off + 1] = blood_visualizer.color.clamp_u8(g0)
+                pixels[off + 2] = blood_visualizer.color.clamp_u8(b0)
+                pixels[off + 3] = 255
+                r0 = r0 + dr
+                g0 = g0 + dg
+                b0 = b0 + db
+                x = x + 1
+            }
+            r0 = r1
+            g0 = g1
+            b0 = b1
+        }
+    }
+    if state[PB + 8] > 0.5 {
+        let horizon = (hf * 0.76).to_i32()
+        let depth_h = hf - horizon.to_f32()
+        let k = 0.26 + flash * 0.18
+        let scroll = std.f32.rem_euclid(t * 0.35, 1.0)
+        for j in 0..9u64 {
+            let v = (j.to_f32() + scroll) / 9.0
+            let gy = horizon + (depth_h * v * v).to_i32()
+            if gy >= 0 && gy < h {
+                for gx in 0..w.to_u64() {
+                    blood_visualizer.color.add_pixel(mut pixels, ((gy * w).to_u64() + gx) * 4, style.br * k * v, style.bg * k * v, style.bb * k * v)
+                }
+            }
+        }
+        let gy = if horizon < 0 { 0 } else { horizon }
+        loop {
+            if gy >= h { break }
+            let v = (gy - horizon).to_f32() / std.f32.max(1.0, depth_h)
+            for j in 0..17u64 {
+                let spread = j.to_f32() - 8.0
+                let gx = (cx + spread * wf * 0.16 * v).to_i32()
+                if gx >= 0 && gx < w {
+                    blood_visualizer.color.add_pixel(mut pixels, ((gy * w) + gx).to_u64() * 4, style.ar * k, style.ag * k, style.ab * k)
+                }
+            }
+            gy = gy + 1
+        }
+    }
+}
+
+/// Draw nested outlines of the selected non-circular shape.
+pub fn draw_shapes(mut pixels: [u8], w: i32, h: i32, state: [f32], t: f32, style: blood_visualizer.params.Style) {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let md = std.f32.min(wf, hf)
+    let count = state[PB + 6].to_u64()
+    let shape = state[PB + 11].to_i32()
+    let sides = state[PB + 12]
+    let cx = wf * 0.5
+    let cy = hf * 0.44
+    let radius = md * (0.245 + state[2734] * 0.045)
+    let energy = std.f32.clamp(state[2737], 0.0, 1.2)
+    let res = std.f32.max(1.0, md / 540.0)
+    let steps = (radius * 6.8).to_u64()
+    let rad = std.f32.max(1.0, 2.4 * res).to_i32()
+    let wide = if w > h && shape == 5 { std.f32.min(1.5, wf / hf * 0.8) } else { 1.0 }
+    for layer_i in 0..count {
+        let layer = if count > 1 { layer_i.to_f32() / (count - 1).to_f32() } else { 0.7 }
+        let tl = if shape == 4 { layer_i.to_f32() / count.to_f32() } else { layer }
+        let hue = if count > 1 { layer_i.to_f32() / (count - 1).to_f32() } else { 0.0 }
+        let col = blood_visualizer.params.palette(style, hue, 0.85 + state[2733] * 0.35)
+        let r = col.r.to_f32() * 1.0
+        let g = col.g.to_f32() * 1.0
+        let b = col.b.to_f32() * 1.0
+        let (sx, sy) = shape_point(shape, sides, 0.0, tl, t, energy)
+        let prev_x = cx + sx * radius * wide
+        let prev_y = cy + sy * radius
+        let end_u = if shape == 5 { 0.99999 } else { 1.0 }
+        let chunks = (steps / 8) + 1
+        for i in 1..(chunks + 1) {
+            let u = i.to_f32() / chunks.to_f32() * end_u
+            // Spiral arms are separate; finish each arm at its outer tip before jumping.
+            let (px, py) = shape_point(shape, sides, std.f32.min(u, 0.999999), tl, t, energy)
+            let nx = cx + px * radius * wide
+            let ny = cy + py * radius
+            let ddx = nx - prev_x
+            let ddy = ny - prev_y
+            let dist = std.f32.sqrt(ddx * ddx + ddy * ddy)
+            if dist < md * 0.12 {
+                let n = std.f32.clamp(dist / (1.35 * res), 1.0, 64.0).to_u64()
+                for j in 0..n {
+                    let f = j.to_f32() / n.to_f32()
+                    dot(mut pixels, w, h, (prev_x + ddx * f).to_i32(), (prev_y + ddy * f).to_i32(), rad, r, g, b)
+                }
+            }
+            prev_x = nx
+            prev_y = ny
+        }
+    }
+}
+
+fn target(state: [f32], i: u64, t: f32, aspect: f32) -> (f32, f32) {
+    let shape = state[PB + 11].to_i32()
+    let sides = state[PB + 12]
+    let energy = std.f32.clamp(state[2737], 0.0, 1.2)
+    let u = unit(i, 0.6180339887)
+    let layers = if shape == 4 { 8.0 } else { 3.0 }
+    let layer_i = std.f32.floor(unit(i, 0.754877666) * layers)
+    let layer = if shape == 4 { (layer_i + unit(i, 0.317) * 0.12) / layers } else { 0.15 + layer_i * 0.35 }
+    let (x, y) = shape_point(shape, sides, u, layer, t, energy)
+    let radius = 0.285 + state[2734] * 0.045
+    let jitter = (unit(i, 0.438579) - 0.5) * 0.018
+    let wide = if aspect > 1.0 && shape == 5 { std.f32.min(1.5, aspect * 0.8) } else { 1.0 }
+    return (x * (radius + jitter) * wide, y * (radius + jitter))
+}
+
+/// Advance the fixed 2000-particle pool. No memory is allocated during a frame.
+pub fn update_particles(mut state: [f32], dt_s: f32, beat: u32, aspect: f32) {
+    let dt = std.f32.clamp(dt_s, 0.001, 0.1)
+    let count = state[PB + 16].to_u64()
+    let bass = std.f32.clamp(state[2737], 0.0, 1.5)
+    let speed = state[PB + 19]
+    let attraction = state[PB + 20]
+    let motion = state[3348]
+
+    if state[S_INIT] < 0.5 {
+        for i in 0..MAX_PARTICLES {
+            let p = POOL + i * STRIDE
+            let (tx, ty) = target(state, i, 0.0, aspect)
+            state[p] = tx
+            state[p + 1] = ty
+            state[p + 2] = 0.0
+            state[p + 3] = 0.0
+            state[p + 4] = 0.25
+            state[p + 5] = 0.0
+        }
+        state[S_INIT] = 1.0
+        state[S_SLOW] = bass
+    }
+
+    let slow = state[S_SLOW]
+    state[S_COOLDOWN] = std.f32.max(0.0, state[S_COOLDOWN] - dt)
+    let drop = beat == 1 && state[S_COOLDOWN] <= 0.0 && bass > 0.42 && bass > slow * 2.0 + 0.10
+    if drop {
+        state[S_DROP] = 1.0
+        state[S_COOLDOWN] = 3.0
+        state[S_DROPS] = state[S_DROPS] + 1.0
+    } else {
+        state[S_DROP] = state[S_DROP] * std.f32.exp(-dt * 1.8)
+    }
+    state[S_SLOW] = slow + (bass - slow) * std.f32.min(1.0, dt * 0.65)
+
+    if motion <= 0.0 { return }
+    let total = dt * motion * speed
+    state[S_TIME] = state[S_TIME] + total
+    let t = state[S_TIME]
+    let substeps: u64 = if total > 0.05 { 3 } else { 1 }
+    let h = std.f32.min(total / substeps.to_f32(), 0.05)
+    let beat_group = state[2735].to_u64() % 3
+    let limit_x = std.f32.max(0.65, aspect * 0.65)
+    let limit_y = std.f32.max(0.65, 0.65 / aspect)
+    let drag = std.f32.exp(-h * 5.2)
+    let heat_decay = std.f32.exp(-total * 1.6)
+    let free_decay = std.f32.exp(-total * 3.4)
+
+    for i in 0..count {
+        let p = POOL + i * STRIDE
+        let x = state[p]
+        let y = state[p + 1]
+        let vx = state[p + 2]
+        let vy = state[p + 3]
+        let heat = state[p + 4] * heat_decay
+        let free = state[p + 5] * free_decay
+        let phase = unit(i, 0.569840291)
+        let (tx, ty) = target(state, i, t, aspect)
+        let length = std.f32.sqrt(x * x + y * y)
+        let nx = if length > 0.001 { x / length } else { std.f32.cos(phase * std.f32.TAU) }
+        let ny = if length > 0.001 { y / length } else { std.f32.sin(phase * std.f32.TAU) }
+
+        if drop {
+            let force = 0.65 + phase * 1.05 + bass * 0.35
+            vx = vx + nx * force - ny * 0.20
+            vy = vy + ny * force + nx * 0.20
+            heat = 1.0
+            free = 1.0
+        } else if beat == 1 && i % 3 == beat_group {
+            let (sa, ca) = std.f32.sin_cos(phase * std.f32.TAU)
+            let force = 0.16 + bass * 0.30 + phase * 0.20
+            vx = vx + (nx * 0.65 + ca * 0.35) * force
+            vy = vy + (ny * 0.65 + sa * 0.35) * force
+            heat = 1.0
+            free = std.f32.max(free, 0.55)
+        }
+
+        // Curl of psi = sin(5x + 0.4t) * cos(5y - 0.3t): a divergence-free flow.
+        let (sx, cx) = std.f32.sin_cos(x * 5.0 + t * 0.4)
+        let (sy, cy) = std.f32.sin_cos(y * 5.0 - t * 0.3)
+        let swirl = 0.20 + bass * 1.0
+        let fx = -sx * sy * swirl
+        let fy = -cx * cy * swirl
+        let orbit = 0.12 + bass * 0.25
+
+        for _ in 0..substeps {
+            let pull = std.f32.max(0.0, attraction) * (1.0 - free * 0.72)
+            let ax = (tx - x) * pull * 28.0 + fx
+            let ay = (ty - y) * pull * 28.0 + fy
+            if attraction > 0.0 {
+                ax = ax - (y * orbit) * free
+                ay = ay + (x * orbit) * free
+            } else {
+                // Negative attraction repels particles from the center and adds downward gravity.
+                let repel = -attraction
+                ax = ax + nx * repel * 1.1
+                ay = ay + repel * 0.45
+            }
+            vx = (vx + ax * h) * drag
+            vy = (vy + ay * h) * drag
+            vx = std.f32.clamp(vx, -3.0, 3.0)
+            vy = std.f32.clamp(vy, -3.0, 3.0)
+            x = x + vx * h
+            y = y + vy * h
+            if x < -limit_x { x = -limit_x; vx = -vx * 0.6 }
+            else if x > limit_x { x = limit_x; vx = -vx * 0.6 }
+            if y < -limit_y { y = -limit_y; vy = -vy * 0.6 }
+            else if y > limit_y { y = limit_y; vy = -vy * 0.6 }
+        }
+        state[p] = x
+        state[p + 1] = y
+        state[p + 2] = vx
+        state[p + 3] = vy
+        state[p + 4] = heat
+        state[p + 5] = free
+    }
+}
+
+pub fn particles(mut pixels: [u8], w: i32, h: i32, mut state: [f32], dt_s: f32, beat: u32, style: blood_visualizer.params.Style) {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let md = std.f32.min(wf, hf)
+    update_particles(mut state, dt_s, beat, wf / hf)
+    let count = state[PB + 16].to_u64()
+    let size = state[PB + 17]
+    let trail = state[PB + 18]
+    let cx = wf * 0.5
+    let cy = if state[PB + 10] > 1.5 { hf * 0.44 } else { hf * 0.46 }
+    let res = std.f32.max(0.6, md / 540.0)
+    let rad = std.f32.clamp(3.0 * size * res, 1.0, 9.0).to_i32()
+    let trail_rad = if rad > 3 { rad / 2 } else { 1 }
+    let glow = std.f32.clamp(style.glow, 0.2, 2.0)
+    let colors: [f32; 9] = [style.ar, style.ag, style.ab, style.br, style.bg, style.bb, style.cr, style.cg, style.cb]
+
+    for i in 0..count {
+        let p = POOL + i * STRIDE
+        let x = cx + state[p] * md
+        let y = cy + state[p + 1] * md
+        let vx = state[p + 2]
+        let vy = state[p + 3]
+        let heat = state[p + 4]
+        let c = (i % 3) * 3
+        let r = colors[c]
+        let g = colors[c + 1]
+        let b = colors[c + 2]
+        let k = (0.82 + heat * 0.38) * glow
+        if trail > 0.01 {
+            for j in 1..4u64 {
+                let back = j.to_f32() * trail * 0.075
+                let tx = (x - vx * md * back).to_i32()
+                let ty = (y - vy * md * back).to_i32()
+                let fade = (1.0 - j.to_f32() / 4.0) * 0.42 * glow
+                if tx >= 0 && ty >= 0 && tx < w && ty < h {
+                    if trail_rad == 1 {
+                        blood_visualizer.color.add_pixel(mut pixels, ((ty * w) + tx).to_u64() * 4, r * fade, g * fade, b * fade)
+                        if ty + 1 < h {
+                            blood_visualizer.color.add_pixel(mut pixels, (((ty + 1) * w) + tx).to_u64() * 4, r * fade * 0.5, g * fade * 0.5, b * fade * 0.5)
+                        }
+                    } else {
+                        dot(mut pixels, w, h, tx, ty, trail_rad, r * fade, g * fade, b * fade)
+                    }
+                }
+            }
+        }
+        let hot = heat * 75.0
+        dot(mut pixels, w, h, x.to_i32(), y.to_i32(), rad, (r + hot) * k, (g + hot) * k, (b + hot) * k)
+    }
+
+    // Expanding drop shockwave, visible only in the full particle scene.
+    let drop = state[S_DROP]
+    if state[PB + 10] < 1.5 && drop > 0.08 {
+        let radius = md * (0.12 + (1.0 - drop) * 0.80)
+        let steps: u64 = 240
+        let rr = std.f32.clamp(res * 1.5, 1.0, 4.0).to_i32()
+        for i in 0..steps {
+            let (sa, ca) = std.f32.sin_cos(i.to_f32() / steps.to_f32() * std.f32.TAU)
+            dot(mut pixels, w, h, (cx + ca * radius).to_i32(), (cy + sa * radius).to_i32(), rr, style.cr * drop * 0.5 * glow, style.cg * drop * 0.5 * glow, style.cb * drop * 0.5 * glow)
+        }
+    }
+}
+
+test "shapes and polygon sides change geometry" {
+    let (ax, ay) = shape_point(0, 3.0, 0.125, 0.7, 0.0, 0.5)
+    let (bx, by) = shape_point(1, 3.0, 0.125, 0.7, 0.0, 0.5)
+    let (cx, cy) = shape_point(1, 12.0, 0.125, 0.7, 0.0, 0.5)
+    assert std.f32.abs(ax - bx) + std.f32.abs(ay - by) > 0.01
+    assert std.f32.abs(cx - bx) + std.f32.abs(cy - by) > 0.01
+    for shape in 0..6u64 {
+        let (x, y) = shape_point(shape.to_i32(), 5.0, 0.37, 0.5, 1.0, 0.5)
+        assert x == x && y == y
+        assert std.f32.abs(x) < 3.0 && std.f32.abs(y) < 3.0
+    }
+}
+
+test "particle pool bursts on beats and scatters on drops" {
+    let state = Vec<f32>.with_capacity(15392)
+    for _ in 0..15392u64 { state.push(0.0) }
+    blood_visualizer.render.init(mut state[0..15392])
+    let _ = blood_visualizer.params.set(mut state[0..15392], 10, 1.0)
+    update_particles(mut state[0..15392], 0.016, 0, 1.777)
+    assert state[S_INIT] == 1.0
+    state[2737] = 0.9
+    state[2735] = 1.0
+    update_particles(mut state[0..15392], 0.016, 1, 1.777)
+    assert state[S_DROPS] == 1.0
+    assert state[POOL + 5] > 0.8
+    let vx = state[POOL + 2]
+    let vy = state[POOL + 3]
+    assert vx * vx + vy * vy > 0.1
+    update_particles(mut state[0..15392], 0.016, 1, 1.777)
+    assert state[S_DROPS] == 1.0
+    assert state[POOL + 6 + 4] > 0.9
+    let _ = blood_visualizer.params.set(mut state[0..15392], 20, -1.0)
+    for _ in 0..20u64 {
+        update_particles(mut state[0..15392], 0.033, 0, 1.777)
+    }
+    for i in 0..15392u64 {
+        assert state[i] == state[i]
+    }
+}
