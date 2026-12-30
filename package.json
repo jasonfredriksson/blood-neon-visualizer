@@ -1,0 +1,14 @@
+{
+  "name": "blood-neon-visualizer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "node bench/compare.mjs",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "playwright-self-healing": "latest"
+  }
+}
