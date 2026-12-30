@@ -3,27 +3,27 @@ import { ControlsPage } from "./ControlsPage.mjs";
 export class AudioPage extends ControlsPage {
   constructor(page, info) {
     super(page, info);
-    this.audioPanel = page.getByTestId("audio-panel");
+    this.audioPanel = this.page.getByTestId("audio-panel");
     this.audioToggle = this.healable.getByTestId("btn-audio");
-    this.source = page.getByTestId("audio-source");
+    this.source = this.page.getByTestId("audio-source");
     this.sourceAction = this.healable.getByTestId("audio-source");
-    this.file = page.getByTestId("audio-upload");
-    this.fileError = page.getByTestId("audio-file-error");
-    this.audioStatus = page.getByTestId("audio-status");
-    this.sourceError = page.getByTestId("audio-source-error");
+    this.file = this.page.getByTestId("audio-upload");
+    this.fileError = this.page.getByTestId("audio-file-error");
+    this.audioStatus = this.page.getByTestId("audio-status");
+    this.sourceError = this.page.getByTestId("audio-source-error");
     this.mic = this.healable.getByTestId("audio-mic-start");
     this.display = this.healable.getByTestId("audio-display-start");
     this.stop = this.healable.getByTestId("audio-stop");
-    this.displaySteps = page.getByTestId("audio-display-steps");
-    this.support = page.getByTestId("audio-display-support");
-    this.unavailable = page.getByTestId("audio-display-unavailable");
-    this.spotifyConnect = page.getByTestId("spotify-connect");
+    this.displaySteps = this.page.getByTestId("audio-display-steps");
+    this.support = this.page.getByTestId("audio-display-support");
+    this.unavailable = this.page.getByTestId("audio-display-unavailable");
+    this.spotifyConnect = this.page.getByTestId("spotify-connect");
     this.spotifyConnectAction = this.healable.getByTestId("spotify-connect");
     this.spotifyDisconnect = this.healable.getByTestId("spotify-disconnect");
-    this.spotifyStatus = page.getByTestId("spotify-status");
-    this.spotifyTitle = page.getByTestId("spotify-title");
-    this.spotifyArtist = page.getByTestId("spotify-artist");
-    this.spotifyArt = page.getByTestId("spotify-album-art");
+    this.spotifyStatus = this.page.getByTestId("spotify-status");
+    this.spotifyTitle = this.page.getByTestId("spotify-title");
+    this.spotifyArtist = this.page.getByTestId("spotify-artist");
+    this.spotifyArt = this.page.getByTestId("spotify-album-art");
   }
 
   async openAudio() {

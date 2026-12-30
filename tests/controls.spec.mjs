@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.mjs";
 import { ControlsPage } from "./pages/ControlsPage.mjs";
 import { PARAMS, defaults, display } from "../web/params.js";
 
@@ -11,8 +11,8 @@ function urlValues(url) {
 }
 
 test.describe("Live visualizer controls", () => {
-  test("opens and closes with the keyboard", async ({ page }, info) => {
-    const viz = new ControlsPage(page, info);
+  test("opens and closes with the keyboard", async ({ healablePage }) => {
+    const viz = new ControlsPage(healablePage);
     await viz.goto();
     await expect(viz.panel).toBeHidden();
     await viz.toggleControlsWithKeyboard();
@@ -24,8 +24,8 @@ test.describe("Live visualizer controls", () => {
     await expect(viz.panelToggle).toBeFocused();
   });
 
-  test("slider changes reach both WASM engines and change the image", async ({ page }, info) => {
-    const viz = new ControlsPage(page, info);
+  test("slider changes reach both WASM engines and change the image", async ({ healablePage }) => {
+    const viz = new ControlsPage(healablePage);
     await viz.goto();
     await viz.openControls();
     await viz.setSlider("bass", 2);
@@ -62,8 +62,8 @@ test.describe("Live visualizer controls", () => {
     expect(values[index("rings")]).toBe(3);
   });
 
-  test("a shared URL restores the same preset", async ({ page, browser }, info) => {
-    const viz = new ControlsPage(page, info);
+  test("a shared URL restores the same preset", async ({ healablePage, browser }) => {
+    const viz = new ControlsPage(healablePage);
     await viz.goto("?engine=rust");
     await viz.openControls();
     await viz.setSlider("glow", 1.25);
@@ -75,7 +75,7 @@ test.describe("Live visualizer controls", () => {
 
     const context = await browser.newContext({ baseURL: new URL(shared).origin });
     const otherPage = await context.newPage();
-    const other = new ControlsPage(otherPage, info);
+    const other = new ControlsPage(otherPage);
     await other.openUrl(shared);
     await other.openControls();
     expect(await other.wasmValues()).toEqual(before);
@@ -85,8 +85,8 @@ test.describe("Live visualizer controls", () => {
     await context.close();
   });
 
-  test("invalid and out-of-range inputs and URL values are corrected or explained", async ({ page }, info) => {
-    const viz = new ControlsPage(page, info);
+  test("invalid and out-of-range inputs and URL values are corrected or explained", async ({ healablePage }) => {
+    const viz = new ControlsPage(healablePage);
     await viz.goto("?bass=99&rings=-4&glow=hello&palette=42&grid=7");
     await expect(viz.panel).toBeVisible();
     let values = await viz.wasmValues();
@@ -110,8 +110,8 @@ test.describe("Live visualizer controls", () => {
     await expect(viz.controlFields.motion.error).toBeHidden();
   });
 
-  test("randomize creates a valid preset and reset restores defaults", async ({ page }, info) => {
-    const viz = new ControlsPage(page, info);
+  test("randomize creates a valid preset and reset restores defaults", async ({ healablePage }) => {
+    const viz = new ControlsPage(healablePage);
     await viz.goto();
     await viz.openControls();
     await viz.randomizeControls();

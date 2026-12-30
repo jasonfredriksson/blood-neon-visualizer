@@ -1,12 +1,12 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.mjs";
 import { ControlsPage } from "./pages/ControlsPage.mjs";
 import { PARAMS } from "../web/params.js";
 
 const index = key => PARAMS.findIndex(p => p.key === key);
 
 test.describe("Custom colors, shapes and particle scenes", () => {
-  test("custom colors validate hex and reach both engines", async ({ page }, info) => {
-    const viz = new ControlsPage(page, info);
+  test("custom colors validate hex and reach both engines", async ({ healablePage }) => {
+    const viz = new ControlsPage(healablePage);
     await viz.goto();
     await viz.openControls();
     await viz.choose("palette", 2);
@@ -36,9 +36,9 @@ test.describe("Custom colors, shapes and particle scenes", () => {
     expect(await viz.wasmValues()).toEqual(values);
   });
 
-  test("selects every shape and controls the particle system", async ({ page }, info) => {
+  test("selects every shape and controls the particle system", async ({ healablePage }) => {
     test.setTimeout(60000);
-    const viz = new ControlsPage(page, info);
+    const viz = new ControlsPage(healablePage);
     await viz.goto("?w=480&h=270");
     await viz.openControls();
 
