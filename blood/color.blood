@@ -1,0 +1,79 @@
+namespace blood_visualizer.color
+
+@derive(Copy, Eq)
+pub struct Rgba {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+    pub a: u8,
+}
+
+pub fn clamp_u8(v: f32) -> u8 {
+    std.f32.clamp(v, 0.0, 255.0).to_u8()
+}
+
+/// Bold 90s/2000s neon airbrush palette (0.0 = electric crimson, 0.5 = hot magenta, 1.0 = hyper cyan).
+/// Zero brown, wine, copper, or muted tones.
+pub fn neon_palette(t: f32, intensity: f32) -> Rgba {
+    let u = std.f32.clamp(t, 0.0, 1.0)
+    let k = std.f32.clamp(intensity, 0.0, 2.0)
+
+    // Crimson (255, 0, 60) -> Magenta (255, 20, 165) -> Hyper Cyan (0, 245, 255)
+    let (r, g, b): (f32, f32, f32) = if u < 0.45 {
+        let s = u / 0.45
+        (255.0, std.f32.lerp(4.0, 24.0, s), std.f32.lerp(62.0, 180.0, s))
+    } else if u < 0.72 {
+        let s = (u - 0.45) / 0.27
+        (std.f32.lerp(255.0, 20.0, s), std.f32.lerp(24.0, 180.0, s), std.f32.lerp(180.0, 255.0, s))
+    } else {
+        let s = (u - 0.72) / 0.28
+        (std.f32.lerp(20.0, 0.0, s), std.f32.lerp(180.0, 248.0, s), 255.0)
+    }
+
+    // White-hot bloom when intensity > 1.0
+    let hot = std.f32.max(0.0, k - 1.0) * 185.0
+    Rgba {
+        r: clamp_u8(r * std.f32.min(k, 1.25) + hot),
+        g: clamp_u8(g * std.f32.min(k, 1.25) + hot),
+        b: clamp_u8(b * std.f32.min(k, 1.25) + hot),
+        a: 255,
+    }
+}
+
+/// Additive neon blend into RGBA pixel buffer at byte offset off.
+pub fn add_pixel(mut pixels: [u8], off: u64, r: f32, g: f32, b: f32) {
+    let nr = pixels[off].to_f32() + r
+    let ng = pixels[off + 1].to_f32() + g
+    let nb = pixels[off + 2].to_f32() + b
+    pixels[off] = clamp_u8(nr)
+    pixels[off + 1] = clamp_u8(ng)
+    pixels[off + 2] = clamp_u8(nb)
+    pixels[off + 3] = 255
+}
+
+test "neon palette stays bold crimson to cyan" {
+    let crimson = neon_palette(0.0, 1.0)
+    assert crimson.r == 255
+    assert crimson.g < 20
+    assert crimson.b > 50
+
+    let cyan = neon_palette(1.0, 1.0)
+    assert cyan.r < 10
+    assert cyan.g > 240
+    assert cyan.b == 255
+
+    let hot = neon_palette(0.5, 1.8)
+    assert hot.r == 255
+    assert hot.g > 150
+    assert hot.b == 255
+}
+
+test "add_pixel saturates cleanly at 255" {
+    let buf = Vec<u8>.with_capacity(4)
+    buf.push(200); buf.push(10); buf.push(250); buf.push(255)
+    add_pixel(mut buf[0..buf.len()], 0, 120.0, 40.0, 50.0)
+    assert buf[0] == 255
+    assert buf[1] == 50
+    assert buf[2] == 255
+    assert buf[3] == 255
+}

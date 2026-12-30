@@ -1,0 +1,11 @@
+Package {
+    name: "blood_visualizer",
+    ffi: Ffi {
+        symbols: [
+            "init_state",
+            "analyze_audio",
+            "render_frame",
+            "state_len",
+        ],
+    },
+}

@@ -1,0 +1,169 @@
+namespace blood_visualizer.fft
+
+pub const FFT_SIZE: u64 = 1024
+pub const SPECTRUM_BINS: u64 = 512
+pub const BAND_COUNT: u64 = 64
+
+/// Bit-reverse a 10-bit index (for N = 1024).
+pub fn bit_reverse_10(x: u64) -> u64 {
+    let r: u64 = 0
+    let v: u64 = x
+    for _ in 0..10u64 {
+        r = (r << 1) | (v & 1)
+        v = v >> 1
+    }
+    r
+}
+
+/// Hann window coefficient for sample i of N.
+pub fn hann(i: u64, n: u64) -> f32 {
+    let phase = std.f32.TAU * i.to_f32() / (n - 1).to_f32()
+    0.5 * (1.0 - std.f32.cos(phase))
+}
+
+/// In-place radix-2 Cooley-Tukey FFT on 1024 complex samples (re, im).
+/// Writes normalized magnitudes into mags[0..512].
+pub fn compute_fft_1024(samples: [f32], mut re: [f32], mut im: [f32], mut mags: [f32]) {
+    let n = FFT_SIZE
+    let slen = samples.len()
+
+    // Apply Hann window and bit-reversal permutation
+    for i in 0..n {
+        let rev = bit_reverse_10(i)
+        let s = if i < slen { samples[i] } else { 0.0 }
+        re[rev] = s * hann(i, n)
+        im[rev] = 0.0
+    }
+
+    // Butterfly stages: size = 2, 4, 8, ..., 1024
+    let size: u64 = 2
+    loop {
+        if size > n { break }
+        let half = size / 2
+        let angle_step = -std.f32.TAU / size.to_f32()
+        let start: u64 = 0
+        loop {
+            if start >= n { break }
+            for k in 0..half {
+                let angle = angle_step * k.to_f32()
+                let (wr_sin, wr_cos) = std.f32.sin_cos(angle)
+                let i1 = start + k
+                let i2 = i1 + half
+                let tr = wr_cos * re[i2] - wr_sin * im[i2]
+                let ti = wr_sin * re[i2] + wr_cos * im[i2]
+                let ur = re[i1]
+                let ui = im[i1]
+                re[i1] = ur + tr
+                im[i1] = ui + ti
+                re[i2] = ur - tr
+                im[i2] = ui - ti
+            }
+            start = start + size
+        }
+        size = size * 2
+    }
+
+    // Magnitude spectrum (normalized by N/4 for Hann-windowed full-scale sine -> ~1.0)
+    let scale = 4.0 / n.to_f32()
+    for k in 0..SPECTRUM_BINS {
+        let m = std.f32.hypot(re[k], im[k]) * scale
+        mags[k] = m
+    }
+}
+
+/// Map 512 linear FFT bins into 64 logarithmically spaced perceptual bands (0.0..1.0).
+pub fn map_log_bands(mags: [f32], mut bands: [f32], smoothing: f32) {
+    let min_bin: f32 = 1.0
+    let max_bin: f32 = 420.0
+    let ratio = max_bin / min_bin
+    for b in 0..BAND_COUNT {
+        let t0 = b.to_f32() / BAND_COUNT.to_f32()
+        let t1 = (b + 1).to_f32() / BAND_COUNT.to_f32()
+        let f0 = min_bin * std.f32.pow(ratio, t0)
+        let f1 = min_bin * std.f32.pow(ratio, t1)
+        let i0 = std.f32.clamp(std.f32.floor(f0), 1.0, 510.0).to_u64()
+        let i1 = std.f32.clamp(std.f32.ceil(f1), 2.0, 511.0).to_u64()
+        if i1 <= i0 { i1 = i0 + 1 }
+
+        let peak: f32 = 0.0
+        let sum: f32 = 0.0
+        let count = (i1 - i0).to_f32()
+        for k in i0..i1 {
+            let v = mags[k]
+            sum = sum + v
+            if v > peak { peak = v }
+        }
+        let raw = peak * 0.65 + (sum / count) * 0.35
+        // Perceptual log compression + gentle high-frequency boost
+        let treble_boost = 1.0 + t0 * 1.65
+        let val = std.f32.clamp(std.f32.ln(1.0 + raw * 18.0 * treble_boost) / 2.65, 0.0, 1.0)
+
+        let prev = bands[b]
+        // Fast attack, smooth release
+        let next = if val > prev {
+            prev + (val - prev) * (1.0 - smoothing * 0.35)
+        } else {
+            prev * smoothing + val * (1.0 - smoothing)
+        }
+        bands[b] = std.f32.clamp(next, 0.0, 1.0)
+    }
+}
+
+test "bit_reverse_10 is involution" {
+    assert bit_reverse_10(0) == 0
+    assert bit_reverse_10(1) == 512
+    assert bit_reverse_10(512) == 1
+    assert bit_reverse_10(bit_reverse_10(347)) == 347
+}
+
+test "fft detects pure sine bin" {
+    let samples = Vec<f32>.with_capacity(FFT_SIZE)
+    let re = Vec<f32>.with_capacity(FFT_SIZE)
+    let im = Vec<f32>.with_capacity(FFT_SIZE)
+    let mags = Vec<f32>.with_capacity(SPECTRUM_BINS)
+    for i in 0..FFT_SIZE {
+        // Bin 16 sine wave
+        let phase = std.f32.TAU * 16.0 * i.to_f32() / FFT_SIZE.to_f32()
+        samples.push(std.f32.sin(phase))
+        re.push(0.0)
+        im.push(0.0)
+    }
+    for _ in 0..SPECTRUM_BINS { mags.push(0.0) }
+
+    compute_fft_1024(samples.view_of(), mut re[0..re.len()], mut im[0..im.len()], mut mags[0..mags.len()])
+
+    let max_bin: u64 = 0
+    let max_val: f32 = 0.0
+    for k in 0..SPECTRUM_BINS {
+        if mags[k] > max_val {
+            max_val = mags[k]
+            max_bin = k
+        }
+    }
+    assert max_bin == 16
+    assert max_val > 0.90
+    assert mags[100] < 0.02
+}
+
+test "log band mapping activates low band for bass sine" {
+    let samples = Vec<f32>.with_capacity(FFT_SIZE)
+    let re = Vec<f32>.with_capacity(FFT_SIZE)
+    let im = Vec<f32>.with_capacity(FFT_SIZE)
+    let mags = Vec<f32>.with_capacity(SPECTRUM_BINS)
+    let bands = Vec<f32>.with_capacity(BAND_COUNT)
+    for i in 0..FFT_SIZE {
+        let phase = std.f32.TAU * 3.0 * i.to_f32() / FFT_SIZE.to_f32()
+        samples.push(std.f32.sin(phase))
+        re.push(0.0)
+        im.push(0.0)
+    }
+    for _ in 0..SPECTRUM_BINS { mags.push(0.0) }
+    for _ in 0..BAND_COUNT { bands.push(0.0) }
+
+    compute_fft_1024(samples.view_of(), mut re[0..re.len()], mut im[0..im.len()], mut mags[0..mags.len()])
+    map_log_bands(mags.view_of(), mut bands[0..bands.len()], 0.0)
+
+    let low_peak = std.f32.max(bands[8], std.f32.max(bands[10], bands[11]))
+    assert low_peak > 0.5
+    assert bands[60] < 0.05
+}

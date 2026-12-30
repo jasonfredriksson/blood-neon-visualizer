@@ -1,0 +1,116 @@
+namespace blood_visualizer.beat
+
+pub const HISTORY_LEN: u64 = 43
+
+@derive(Copy)
+pub struct BeatMetrics {
+    pub sub_bass: f32,
+    pub bass: f32,
+    pub mids: f32,
+    pub highs: f32,
+    pub flux: f32,
+    pub beat_triggered: bool,
+    pub flash: f32,
+    pub pulse: f32,
+}
+
+/// Compute band energies and adaptive beat trigger from 64 log bands.
+/// history[0..43] holds rolling bass energy; history_idx is ring index.
+/// prev_bands[0..64] holds previous frame bands for spectral flux.
+pub fn update_beat(
+    bands: [f32],
+    mut prev_bands: [f32],
+    mut history: [f32],
+    history_idx: u64,
+    prev_flash: f32,
+    prev_pulse: f32,
+    cooldown: f32,
+    dt_s: f32,
+) -> (BeatMetrics, u64, f32) {
+    let sub_sum: f32 = 0.0
+    for i in 0..6u64 { sub_sum = sub_sum + bands[i] }
+    let sub_bass = sub_sum / 6.0
+
+    let bass_sum: f32 = 0.0
+    for i in 0..14u64 { bass_sum = bass_sum + bands[i] }
+    let bass = bass_sum / 14.0
+
+    let mid_sum: f32 = 0.0
+    for i in 14..38u64 { mid_sum = mid_sum + bands[i] }
+    let mids = mid_sum / 24.0
+
+    let high_sum: f32 = 0.0
+    for i in 38..64u64 { high_sum = high_sum + bands[i] }
+    let highs = high_sum / 26.0
+
+    // Half-wave rectified spectral flux (onset strength)
+    let flux_sum: f32 = 0.0
+    for i in 0..64u64 {
+        let diff = bands[i] - prev_bands[i]
+        if diff > 0.0 {
+            let weight = if i < 16 { 1.8 } else { 0.8 }
+            flux_sum = flux_sum + diff * weight
+        }
+        prev_bands[i] = bands[i]
+    }
+    let flux = std.f32.clamp(flux_sum / 10.0, 0.0, 1.0)
+
+    // Rolling bass energy average
+    let avg_sum: f32 = 0.0
+    for i in 0..HISTORY_LEN { avg_sum = avg_sum + history[i] }
+    let avg_energy = avg_sum / HISTORY_LEN.to_f32()
+
+    let idx = history_idx % HISTORY_LEN
+    let combined_bass = sub_bass * 0.55 + bass * 0.45
+    history[idx] = combined_bass
+    let next_idx = (idx + 1) % HISTORY_LEN
+
+    let next_cd = std.f32.max(0.0, cooldown - dt_s)
+    let threshold = std.f32.max(0.16, avg_energy * 1.28)
+    let triggered = next_cd <= 0.0 && ((combined_bass > threshold && flux > 0.045) || (combined_bass > avg_energy * 1.48 && combined_bass > 0.22))
+
+    let final_cd = if triggered { 0.20 } else { next_cd }
+    let flash_decay = std.f32.exp(-dt_s * 6.5)
+    let pulse_decay = std.f32.exp(-dt_s * 5.0)
+    let flash = if triggered { 1.0 } else { prev_flash * flash_decay }
+    let target_pulse = std.f32.clamp(combined_bass * 1.25 + (if triggered { 0.35 } else { 0.0 }), 0.0, 1.2)
+    let pulse = if target_pulse > prev_pulse {
+        prev_pulse + (target_pulse - prev_pulse) * 0.65
+    } else {
+        prev_pulse * pulse_decay + target_pulse * (1.0 - pulse_decay)
+    }
+
+    (
+        BeatMetrics {
+            sub_bass,
+            bass,
+            mids,
+            highs,
+            flux,
+            beat_triggered: triggered,
+            flash,
+            pulse,
+        },
+        next_idx,
+        final_cd,
+    )
+}
+
+test "beat triggers on sudden bass transient" {
+    let bands = Vec<f32>.with_capacity(64)
+    let prev = Vec<f32>.with_capacity(64)
+    let hist = Vec<f32>.with_capacity(HISTORY_LEN)
+    for _ in 0..64u64 { bands.push(0.10); prev.push(0.10) }
+    for _ in 0..HISTORY_LEN { hist.push(0.10) }
+
+    // Quiet frame should not trigger
+    let (m0, idx0, cd0) = update_beat(bands.view_of(), mut prev[0..prev.len()], mut hist[0..hist.len()], 0, 0.0, 0.0, 0.0, 0.016)
+    assert !m0.beat_triggered
+
+    // Loud bass kick transient should trigger
+    for i in 0..14u64 { bands[i] = 0.85 }
+    let (m1, _, cd1) = update_beat(bands.view_of(), mut prev[0..prev.len()], mut hist[0..hist.len()], idx0, m0.flash, m0.pulse, cd0, 0.016)
+    assert m1.beat_triggered
+    assert m1.flash == 1.0
+    assert cd1 > 0.15
+}
